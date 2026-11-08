@@ -8,6 +8,9 @@ const nextConfig: NextConfig = {
   // AbortError — but noisy to debug against. No effect on production builds either way.
   reactStrictMode: false,
   poweredByHeader: false,
+  experimental: {
+    agentUpgrade: "security",
+  },
   // Content-Security-Policy is set per request (with a nonce) in middleware.ts.
   async headers() {
     return [
