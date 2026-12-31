@@ -30,10 +30,26 @@ import {
   fetchParentDetailsSettings,
   saveUserProfile,
 } from "@/lib/api/portalSettings";
+import { useParentT, type MsgKey } from "@/app/_components/i18n/parent/ParentI18n";
+
+/** Validation messages thrown by portalSettingsHelpers → translation keys (parent portal). */
+const KNOWN_ERRORS: Record<string, MsgKey> = {
+  "Phone number should contain at least 10 digits.": "set.err.phone",
+  "Current password is required.": "set.err.currentPw",
+  "Please enter a new password.": "set.err.newPw",
+  "Passwords do not match.": "set.err.mismatch",
+};
 
 export function usePortalSettingsState(portal: PortalVariant) {
   const { data: session } = useSession();
   const toast = useToastContext();
+  const { t } = useParentT();
+  // Parents get translated, plain-language errors; other portals keep the server's message.
+  const errorText = (error: unknown, fallback: MsgKey) => {
+    const msg = error instanceof Error ? error.message : "";
+    if (KNOWN_ERRORS[msg]) return t(KNOWN_ERRORS[msg]);
+    return portal === "parent" || !msg ? t(fallback) : msg;
+  };
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const [loading, setLoading] = useState(true);
@@ -101,7 +117,7 @@ export function usePortalSettingsState(portal: PortalVariant) {
       });
       setForm(fallback);
       setInitialForm(fallback);
-      toast.show(error instanceof Error ? error.message : "Unable to load settings", "error");
+      toast.show(errorText(error, "set.err.load"), "error");
     } finally {
       setLoading(false);
     }
@@ -150,7 +166,7 @@ export function usePortalSettingsState(portal: PortalVariant) {
       const file = event.target.files?.[0];
       if (!file) return;
       if (!file.type.startsWith("image/")) {
-        toast.show("Please upload a valid image file.", "error");
+        toast.show(t("set.err.image"), "error");
         return;
       }
       setUploading(true);
@@ -179,7 +195,7 @@ export function usePortalSettingsState(portal: PortalVariant) {
           );
           localStorage.setItem("timelly:profile-updated", String(Date.now()));
         }
-        toast.show("Profile photo updated and saved.", "success");
+        toast.show(t("set.photoSaved"), "success");
         setSettingsUserCache({
           user: {
             id: userId,
@@ -192,7 +208,7 @@ export function usePortalSettingsState(portal: PortalVariant) {
           },
         });
       } catch (error) {
-        toast.show(error instanceof Error ? error.message : "Image upload failed.", "error");
+        toast.show(errorText(error, "set.err.upload"), "error");
       } finally {
         setUploading(false);
       }
@@ -247,9 +263,9 @@ export function usePortalSettingsState(portal: PortalVariant) {
       localStorage.setItem(prefKey, JSON.stringify(prefs));
       setInitialForm(form);
       setInitialPrefs(prefs);
-      toast.show("Settings saved successfully.", "success");
+      toast.show(t("set.saved"), "success");
     } catch (error) {
-      toast.show(error instanceof Error ? error.message : "Failed to save settings.", "error");
+      toast.show(errorText(error, "set.err.save"), "error");
     } finally {
       setSaving(false);
     }

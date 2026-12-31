@@ -1,4 +1,3 @@
-export const DEFAULT_AVATAR = "https://randomuser.me/api/portraits/lego/1.jpg";
 
 export type ClassItem = {
   id: string;

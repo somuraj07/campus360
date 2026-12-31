@@ -1,6 +1,8 @@
 "use client";
 
 import { BookOpen, Calendar, CalendarClock, CheckCircle2, Hourglass, Layers } from "lucide-react";
+import { useState } from "react";
+import { RankedBars } from "../../common/charts/RankedBars";
 import TimellyLoader from "../../common/TimellyLoader";
 import { SaPage, SaPageHeader, KpiGrid, KpiCard, Panel, Field, SelectInput, Badge, EmptyState } from "../../common/ui";
 import { useExamsTabState } from "./shared";
@@ -62,6 +64,22 @@ export default function ExamsTab() {
         nextExamDate,
         daysLeft,
     } = useExamsTabState();
+    const [view, setView] = useState<"syllabus" | "setup">("syllabus");
+
+    const subjectProgress = activeSubjects
+        .map((subject) => {
+            const item = activeTermData.flatMap((t) => t.syllabus).find((x) => x.subject === subject);
+            if (!item) return null;
+            const percent = item.units.length > 0
+                ? Math.round(item.units.reduce((acc, u) => acc + u.completedPercent, 0) / item.units.length)
+                : item.completedPercent;
+            return { subject, percent };
+        })
+        .filter((x): x is { subject: string; percent: number } => x !== null)
+        .sort((a, b) => a.percent - b.percent);
+    const avgProgress = subjectProgress.length
+        ? Math.round(subjectProgress.reduce((s, p) => s + p.percent, 0) / subjectProgress.length)
+        : 0;
 
     if (loading)
         return (
@@ -92,6 +110,33 @@ export default function ExamsTab() {
                 <KpiCard label="Subjects" value={activeSubjects.length} icon={BookOpen} tone="green" hint="In the selected term" />
             </KpiGrid>
 
+            <nav
+                role="tablist"
+                aria-label="Exam sections"
+                className="sticky top-0 z-20 -mx-1 flex gap-1 overflow-x-auto border-b border-line bg-canvas/95 px-1 backdrop-blur supports-[backdrop-filter]:bg-canvas/80"
+            >
+                {(
+                    [
+                        ["syllabus", "Syllabus & schedule"],
+                        ["setup", "Exam setup"],
+                    ] as const
+                ).map(([value, label]) => (
+                    <button
+                        key={value}
+                        type="button"
+                        role="tab"
+                        aria-selected={view === value}
+                        onClick={() => setView(value)}
+                        className={`-mb-px shrink-0 border-b-2 px-3 py-3 text-sm font-medium transition-colors ${
+                            view === value ? "border-primary text-fg" : "border-transparent text-fg-subtle hover:border-line-strong hover:text-fg"
+                        }`}
+                    >
+                        {label}
+                    </button>
+                ))}
+            </nav>
+
+            <div role="tabpanel" hidden={view !== "setup"} className="space-y-5">
             <ExamTypesManager
                 examTypesLoading={examTypesLoading}
                 examTypes={examTypes}
@@ -147,6 +192,9 @@ export default function ExamsTab() {
                 onDeleteSubject={deleteSubject}
             />
 
+            </div>
+
+            <div role="tabpanel" hidden={view !== "syllabus"}>
             <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
                 <div className="space-y-4 lg:col-span-4 xl:col-span-3">
                     <Panel title="Class & Term" icon={Layers} bodyClassName="space-y-4 p-4">
@@ -237,6 +285,21 @@ export default function ExamsTab() {
                         </Panel>
                     ) : (
                         <>
+                            {activeSubjects.length > 0 ? (
+                                <Panel
+                                    title="Syllabus progress"
+                                    description={`${selectedTermName || "This term"} · dashed line = average across subjects`}
+                                    icon={BookOpen}
+                                >
+                                    <RankedBars
+                                        rows={subjectProgress.map((p) => ({ key: p.subject, label: p.subject, value: p.percent, display: `${p.percent}%` }))}
+                                        max={100}
+                                        reference={{ value: avgProgress, label: `Average ${avgProgress}%` }}
+                                        isMuted={(r) => r.value >= avgProgress}
+                                    />
+                                </Panel>
+                            ) : null}
+
                             {/* SUBJECT FILTER */}
                             <div className="flex gap-2 overflow-x-auto no-scrollbar pb-2">
                                 <button
@@ -310,7 +373,7 @@ export default function ExamsTab() {
                                                 >
                                                     <div className="flex min-w-0 items-center gap-3">
                                                         <div
-                                                            className={`w-2 h-2 shrink-0 rounded-full ${unit.completedPercent === 100 ? "bg-primary" : "bg-sky-500"
+                                                            className={`w-2 h-2 shrink-0 rounded-full ${unit.completedPercent === 100 ? "bg-primary" : "bg-primary/40"
                                                                 }`}
                                                         />
                                                         <span className="min-w-0 break-words text-sm font-medium text-fg">{unit.unitName}</span>
@@ -326,7 +389,7 @@ export default function ExamsTab() {
                                                                 {unit.completedPercent}%
                                                             </span>
                                                             <div className="w-10 h-1 bg-elev-2 rounded-full overflow-hidden">
-                                                                <div className="h-full bg-sky-500" style={{ width: `${unit.completedPercent}%` }} />
+                                                                <div className="h-full bg-primary/60" style={{ width: `${unit.completedPercent}%` }} />
                                                             </div>
                                                         </div>
                                                     )}
@@ -339,6 +402,7 @@ export default function ExamsTab() {
                         </>
                     )}
                 </div>
+            </div>
             </div>
         </SaPage>
     );

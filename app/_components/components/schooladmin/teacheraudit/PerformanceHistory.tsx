@@ -1,75 +1,53 @@
 "use client";
 
-import { History, Zap } from "lucide-react";
+import { History, TrendingDown, TrendingUp } from "lucide-react";
 import type { AuditRecord } from "./types";
 import { categoryToLabel } from "./types";
 
-interface PerformanceHistoryProps {
-  records: AuditRecord[];
-}
-
-export default function PerformanceHistory({ records }: PerformanceHistoryProps) {
+export default function PerformanceHistory({ records }: { records: AuditRecord[] }) {
   return (
-    <div className="space-y-4">
-
-      {/* HEADER BAR */}
-      <div className="flex items-center gap-2 text-sm font-semibold tracking-wide text-fg">
-        <History className="w-4 h-4 text-fg-muted" />
-        PERFORMANCE HISTORY
-      </div>
-
-      {/* EMPTY STATE */}
+    <div>
+      <p className="mb-2 flex items-center gap-2 text-xs font-semibold text-fg-subtle">
+        <History size={14} aria-hidden />
+        History · {records.length} record{records.length === 1 ? "" : "s"}
+      </p>
       {records.length === 0 ? (
-        <div className="rounded-xl bg-elev-1 border border-line p-4 text-sm text-fg-muted">
-          No records yet.
-        </div>
+        <p className="rounded-xl border border-dashed border-line px-4 py-5 text-center text-sm text-fg-subtle">No records this year.</p>
       ) : (
-        <div className="space-y-3">
-          {records.map((r) => (
-            <div
-              key={r.id}
-              className="flex items-center justify-between gap-4 rounded-xl bg-elev-1 border border-line px-4 py-3"
-            >
-              {/* LEFT CONTENT */}
-              <div className="flex items-start gap-3 min-w-0">
-
-                {/* ICON BUBBLE */}
-                <div className="w-9 h-9 rounded-lg bg-elev-2 flex items-center justify-center flex-shrink-0">
-                  <Zap
-                    className={`w-4 h-4 ${
-                      r.scoreImpact >= 0 ? "text-primary" : "text-red-700 dark:text-red-400"
-                    }`}
-                  />
-                </div>
-
-                {/* TEXT */}
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className="text-sm font-medium text-fg">
-                      {categoryToLabel(r.category, r.customCategory)}
-                    </span>
+        <ul className="divide-y divide-line-subtle overflow-hidden rounded-xl border border-line bg-surface">
+          {records.map((r) => {
+            const good = r.scoreImpact >= 0;
+            return (
+              <li key={r.id} className="flex items-start gap-3 px-4 py-3">
+                <span
+                  className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${
+                    good ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300" : "bg-red-500/10 text-red-700 dark:text-red-300"
+                  }`}
+                  aria-hidden
+                >
+                  {good ? <TrendingUp size={14} /> : <TrendingDown size={14} />}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="flex flex-wrap items-baseline gap-x-2 text-sm">
+                    <span className="font-medium text-fg">{categoryToLabel(r.category, r.customCategory)}</span>
                     <span className="text-xs text-fg-subtle">
-                      {new Date(r.createdAt).toLocaleDateString("en-CA")}
+                      {new Date(r.createdAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}
+                      {r.createdBy?.name ? ` · by ${r.createdBy.name}` : ""}
                     </span>
-                  </div>
-
-                  <p className="text-sm text-fg-muted mt-1 truncate">
-                    {r.description}
                   </p>
+                  {r.description ? <p className="mt-0.5 text-sm text-fg-muted">{r.description}</p> : null}
                 </div>
-              </div>
-
-              {/* SCORE IMPACT */}
-              <span
-                className={`text-sm font-semibold flex-shrink-0 ${
-                  r.scoreImpact >= 0 ? "text-primary" : "text-red-700 dark:text-red-400"
-                }`}
-              >
-                {r.scoreImpact >= 0 ? `+${r.scoreImpact}` : r.scoreImpact}
-              </span>
-            </div>
-          ))}
-        </div>
+                <span
+                  className={`shrink-0 text-sm font-semibold tabular-nums ${
+                    good ? "text-emerald-700 dark:text-emerald-400" : "text-red-700 dark:text-red-400"
+                  }`}
+                >
+                  {good ? `+${r.scoreImpact}` : r.scoreImpact}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
       )}
     </div>
   );

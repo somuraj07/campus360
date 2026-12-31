@@ -59,11 +59,10 @@ export type CommonSettingsProps = {
   uploading: boolean;
 };
 
-export const CARD_CLASS =
-  "rounded-3xl border border-line bg-elev-1 shadow-card";
-export const CARD_HEADER_CLASS = "px-5 py-5 sm:px-8 sm:py-7 border-b border-line";
-export const CARD_BODY_CLASS = "p-4 md:p-5 space-y-4";
-export const LABEL_CLASS = "block text-xs md:text-sm font-medium text-fg-muted mb-2";
+export const CARD_CLASS = "overflow-hidden rounded-2xl border border-line bg-elev-1";
+export const CARD_HEADER_CLASS = "border-b border-line px-5 py-4";
+export const CARD_BODY_CLASS = "space-y-4 p-5";
+export const LABEL_CLASS = "mb-1.5 block text-[13px] font-medium text-fg";
 
 export const LANGUAGE_OPTIONS = [
   { label: "English", value: "English" },

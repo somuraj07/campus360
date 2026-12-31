@@ -1,17 +1,17 @@
 import { z } from "zod";
 import { apiPost, validateApiResponse } from "./http";
+import type { UpiCheckResult, UpiCheckoutPayment } from "@/app/_components/components/common/UpiCheckoutDialog";
 
 export const CreateOrderResponseSchema = z
   .object({
     gateway: z.string().optional(),
-    payment_url: z.string().optional(),
     order_id: z.string().optional(),
-    id: z.string().optional(),
     amount: z.union([z.number(), z.string()]).optional(),
+    /** The UPI payment to show in the checkout dialog (QR, link, exact amount). */
+    payment: z.object({ id: z.string() }).passthrough().optional(),
     details: z.string().optional(),
     error: z.string().optional(),
     message: z.string().optional(),
-    statusFromGateway: z.union([z.number(), z.string()]).optional(),
   })
   .passthrough();
 export type CreateOrderResponse = z.infer<typeof CreateOrderResponseSchema>;
@@ -21,12 +21,21 @@ export type FeeSelection = Array<
   | { headType: "EXTRA_FEE"; extraFeeId: string }
 >;
 
-export type VerifyPaymentResponse = {
+type VerifyResponse = {
+  status?: string;
+  upi?: UpiCheckoutPayment;
+  claim?: { result: string; triesLeft: number } | null;
   message?: string;
 };
 
-export function verifyHyperpgPayment(payload: { gateway: "HYPERPG"; order_id: string; amount: number }) {
-  return apiPost<VerifyPaymentResponse>("/api/payment/verify", payload);
+/**
+ * Ask the server whether an online (UPI) payment has arrived; optionally claim it with the UTR
+ * from the payer's UPI app, or simulate it in test mode.
+ */
+export async function checkOnlinePayment(orderId: string, action?: { action: "utr"; utr: string } | { action: "simulate" }): Promise<UpiCheckResult> {
+  const { ok, data } = await apiPost<VerifyResponse>("/api/payment/verify", { order_id: orderId, ...(action ?? {}) });
+  if (!ok) return { error: data?.message || "Could not check the payment. Please try again." };
+  return { payment: data.upi, claim: data.claim ?? null };
 }
 
 export async function createPaymentOrder(

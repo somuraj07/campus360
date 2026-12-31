@@ -1,18 +1,17 @@
 "use client";
 
-import { Suspense } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { AcademicPerformance } from "./components/AcademicPerformance";
 import { FeeTransactions } from "./components/FeeTransactions";
 import { FeesBreakdown } from "./components/FeesBreakdown";
-import { ProfileSidebar } from "./components/ProfileSidebar";
+import { StudentProfileHeader } from "./components/StudentProfileHeader";
 import { AttendanceTrends } from "./components/AttendanceTrends";
 import { Certificates } from "./components/Certificates";
 import { getFeeBreakdownCached } from "@/lib/fees/feeBreakdownClientCache";
-import { FileSpreadsheet, Users } from "lucide-react";
+import { FileSpreadsheet, UserSearch, Users, Wallet } from "lucide-react";
 import BulkExtraFeeByTimellyModal from "./components/BulkExtraFeeByTimellyModal";
 import { SaPage, SaPageHeader, Badge, Alert, LoadingBlock, EmptyState, btnClass } from "../../common/ui";
 import Spinner from "../../common/Spinner";
-import { StudentNameCard } from "./shared";
 import { StudentFeesPaymentModal } from "./shared";
 import { StudentSearchFilterBar } from "./shared";
 import { ProfileStatCards } from "./shared";
@@ -66,6 +65,12 @@ function StudentDetailsPageContent() {
     handleSidebarSaved,
   } = useStudentDetailsPageState();
 
+  const [tab, setTab] = useState<ProfileTab>("overview");
+  // A fresh payment auto-prints its receipt from the Transactions tab — show it there.
+  useEffect(() => {
+    if (autoPrintPaymentId) setTab("transactions");
+  }, [autoPrintPaymentId]);
+
   return (
     <SaPage>
       <SaPageHeader
@@ -111,39 +116,19 @@ function StudentDetailsPageContent() {
       )}
 
       {detail && (
-        <>
-          {showStickyStudentName && pageStudentName ? (
-            <div className="pointer-events-none fixed top-[5.75rem] left-[calc(16rem+1.25rem)] z-30 hidden w-[200px] xl:block">
-              <StudentNameCard
-                name={pageStudentName}
-                meta={pageStudentMeta}
-                className="pointer-events-auto border-line bg-elev-2/70 shadow-card "
-              />
-            </div>
-          ) : null}
-
-          {showStickyStudentName && pageStudentName ? (
-            <div className="xl:hidden sticky top-0 z-30 -mx-3 sm:-mx-4 md:-mx-6 px-3 sm:px-4 md:px-6 py-2 mb-2 bg-elev-2/95 border-b border-line">
-              <StudentNameCard name={pageStudentName} meta={pageStudentMeta} className="bg-transparent border-0 px-0 py-0" />
-            </div>
-          ) : null}
-
-        <div className="min-w-0 w-full">
+        <div className="min-w-0 space-y-5">
           {isSelectedInactive ? (
             <Alert tone="error">
-              <span className="font-semibold">Inactive student.</span>{" "}
-              This student is inactive — you cannot record new fees, mark attendance, or use the student portal until they are set back to Active. Existing payments and transaction history are unchanged.
+              <span className="font-semibold">Inactive student.</span> You cannot record new fees, mark attendance, or
+              use the student portal until they are set back to Active. Existing payments and history are unchanged.
             </Alert>
           ) : null}
 
-          <div className="flex flex-col xl:flex-row xl:flex-wrap gap-4 sm:gap-6 md:gap-8 min-w-0 w-full items-start">
-            <aside
-              ref={sidebarAsideRef}
-              className="relative z-10 w-full min-w-0 shrink-0 self-start xl:w-[280px] 2xl:w-[300px]"
-            >
-            <ProfileSidebar
+          <div ref={sidebarAsideRef as React.RefObject<HTMLDivElement>} className="relative z-10">
+            <StudentProfileHeader
               studentId={detail.student.id}
               feesRecordingDisabled={isSelectedInactive}
+              isInactive={isSelectedInactive}
               student={{
                 name: detail.student.name,
                 id: detail.student.admissionNumber,
@@ -175,18 +160,66 @@ function StudentDetailsPageContent() {
               }}
               onFeesHover={warmFeeBreakdown}
             />
-            </aside>
+          </div>
 
-            <div className="flex-1 min-w-0 w-full xl:basis-[calc(100%-300px-2rem)] 2xl:basis-[calc(100%-320px-2rem)] space-y-4 sm:space-y-6 md:space-y-8">
+          {/* Sticky tab bar — carries the student's name once the header scrolls away */}
+          <div className="sticky top-0 z-30 -mx-1 bg-canvas/95 px-1 backdrop-blur supports-[backdrop-filter]:bg-canvas/80">
+            <div className="flex items-center justify-between gap-4 border-b border-line">
+              <nav role="tablist" aria-label="Student sections" className="-mb-px flex min-w-0 gap-1 overflow-x-auto">
+                {PROFILE_TABS.map((t) => {
+                  const active = tab === t.value;
+                  const count =
+                    t.value === "transactions"
+                      ? detail.payments.length
+                      : t.value === "certificates"
+                        ? detail.certificates.length
+                        : null;
+                  return (
+                    <button
+                      key={t.value}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      onClick={() => setTab(t.value)}
+                      className={`inline-flex shrink-0 items-center gap-2 border-b-2 px-3 py-3 text-sm font-medium transition-colors ${
+                        active
+                          ? "border-primary text-fg"
+                          : "border-transparent text-fg-subtle hover:border-line-strong hover:text-fg"
+                      }`}
+                    >
+                      {t.label}
+                      {count ? (
+                        <span
+                          className={`rounded-full px-1.5 py-px text-[11px] font-semibold tabular-nums ${
+                            active ? "bg-primary/10 text-primary" : "bg-elev-2 text-fg-subtle"
+                          }`}
+                        >
+                          {count}
+                        </span>
+                      ) : null}
+                    </button>
+                  );
+                })}
+              </nav>
+              {showStickyStudentName && pageStudentName ? (
+                <div className="hidden min-w-0 text-right sm:block">
+                  <p className="truncate text-sm font-semibold text-fg">{pageStudentName}</p>
+                  {pageStudentMeta ? <p className="truncate text-xs text-fg-subtle">{pageStudentMeta}</p> : null}
+                </div>
+              ) : null}
+            </div>
+          </div>
+
+          {/* All panels stay mounted so fee state, edits and receipt auto-print survive tab switches. */}
+          <div role="tabpanel" hidden={tab !== "overview"} className="space-y-5">
             <ProfileStatCards detail={detail} feeBreakdown={feeBreakdown} />
-
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6 min-w-0">
-              <AcademicPerformance data={detail.academicPerformance} />
+            <div className="grid min-w-0 grid-cols-1 gap-5 lg:grid-cols-2">
               <AttendanceTrends data={detail.attendanceTrends} />
+              <AcademicPerformance data={detail.academicPerformance} />
             </div>
-            </div>
+          </div>
 
-            <div className="relative z-0 min-w-0 w-full basis-full space-y-4 sm:space-y-6 md:space-y-8">
+          <div role="tabpanel" hidden={tab !== "fees"}>
             {detail.fee ? (
               <FeesBreakdown
                 key={`fees-${detail.student.id}`}
@@ -224,8 +257,14 @@ function StudentDetailsPageContent() {
                 initialFeeBreakdown={feeBreakdown}
                 feeBreakdownPending={feeBreakdownPending}
               />
-            ) : null}
+            ) : (
+              <div className="rounded-2xl border border-line bg-elev-1">
+                <EmptyState icon={Wallet} title="No fee structure" description="This student has no fee record for the current year yet." />
+              </div>
+            )}
+          </div>
 
+          <div role="tabpanel" hidden={tab !== "transactions"}>
             <FeeTransactions
               key={`txns-${detail.student.id}`}
               fee={detail.fee}
@@ -257,16 +296,28 @@ function StudentDetailsPageContent() {
                 if (detail.student.id) removePaymentForStudent(detail.student.id, result);
               }}
             />
+          </div>
 
+          <div role="tabpanel" hidden={tab !== "certificates"}>
             <Certificates certificates={detail.certificates} />
-            </div>
           </div>
         </div>
-        </>
       )}
 
       {!detail && selectedId && !listLoading && (
-        <div className="text-center py-12 text-fg-muted">Student not found.</div>
+        <div className="rounded-2xl border border-line bg-elev-1">
+          <EmptyState icon={UserSearch} title="Student not found" description="They may have been removed, or the filters exclude them." />
+        </div>
+      )}
+
+      {!detail && !selectedId && !listLoading && students.length > 0 && (
+        <div className="rounded-2xl border border-line bg-elev-1">
+          <EmptyState
+            icon={UserSearch}
+            title="Pick a student"
+            description="Search by name or admission number, or narrow the list with the filters above."
+          />
+        </div>
       )}
 
       {feesModalOpen && detail && !isSelectedInactive ? (
@@ -294,6 +345,15 @@ function StudentDetailsPageContent() {
     </SaPage>
   );
 }
+
+type ProfileTab = "overview" | "fees" | "transactions" | "certificates";
+
+const PROFILE_TABS: { value: ProfileTab; label: string }[] = [
+  { value: "overview", label: "Overview" },
+  { value: "fees", label: "Fees" },
+  { value: "transactions", label: "Transactions" },
+  { value: "certificates", label: "Certificates" },
+];
 
 export default function StudentDetailsPage() {
   return (

@@ -1,5 +1,13 @@
-import { BarChart3, ChevronDown } from "lucide-react";
+"use client";
 
+import { SelectInput } from "../../../common/ui";
+import { Meter, Sheet } from "../../kit/diary";
+import { useParentT } from "@/app/_components/i18n/parent/ParentI18n";
+
+/**
+ * Per-subject score (%) set out like a page of the report card: one ruled line per subject, best
+ * first, with the child's own average as the footing.
+ */
 export function AcademicPerformanceChart({
   filteredPerformance,
   examTypeOptions,
@@ -11,91 +19,59 @@ export function AcademicPerformanceChart({
   examTypeFilter: string;
   onExamTypeFilterChange: (v: string) => void;
 }) {
-  if (filteredPerformance.length === 0) return null;
+  const { t } = useParentT();
+  const rows = [...filteredPerformance].sort((a, b) => b.score - a.score);
+  const avg = rows.length > 0 ? Math.round(rows.reduce((a, x) => a + x.score, 0) / rows.length) : 0;
 
   return (
-    <section className="rounded-2xl  border border-line p-8 shadow-card overflow-hidden mt-10">
-
-      {/* Header + Filter */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-10">
-        <h2 className="flex items-center gap-3 text-2xl font-bold text-fg">
-          <BarChart3 className="w-7 h-7 text-primary" />
-          Academic Performance
-        </h2>
-
-        {examTypeOptions.length > 1 && (
-          <div className="relative">
-            <button
-              type="button"
-              onClick={() => {
-                const next =
-                  examTypeFilter === "ALL" && examTypeOptions.length > 1
-                    ? examTypeOptions[1]
-                    : "ALL";
-                onExamTypeFilterChange(next);
-              }}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-well border border-line text-xs sm:text-sm font-semibold text-fg"
-            >
-              {examTypeFilter === "ALL" ? "All exams" : examTypeFilter}
-              <ChevronDown className="w-4 h-4 text-fg-muted" />
-            </button>
-          </div>
-        )}
-      </div>
-
-      <div className="flex gap-6 min-h-[340px] mt-8">
-        {/* Y Axis */}
-        <div className="flex flex-col-reverse justify-between text-fg-subtle text-xs font-medium pb-[34px]">
-          {[0, 25, 50, 75, 100].map((val) => (
-            <span key={val} className="h-0 flex items-center">{val}</span>
-          ))}
-        </div>
-
-        {/* Chart Area */}
-        <div className="relative flex-1">
-          {/* Grid Lines */}
-          {[0, 25, 50, 75, 100].map((val) => (
-            <div
-              key={val}
-              className="absolute left-0 right-0 border-t border-line-subtle"
-              style={{ bottom: `${(val / 100) * 280}px` }}
-            />
-          ))}
-
-          {/* Bars Area - Strictly for bars and scores */}
-          <div className="absolute inset-0 flex items-end justify-around px-2">
-            {filteredPerformance.map((item) => (
-              <div
-                key={item.subject}
-                className="flex flex-col items-center justify-end h-full"
-                style={{ width: '15%' }}
-              >
-                {/* Score Label */}
-                <span className="text-fg font-bold text-sm mb-2 transition-transform duration-300 group-hover:scale-110">
-                  {item.score}
-                </span>
-
-                {/* Bar - Fixed at 280px container height, aligned to bottom */}
-                <div
-                  className="w-full max-w-[60px] rounded-t-xl bg-primary transition-all duration-1000 ease-out hover:bg-primary-hover "
-                  style={{
-                    height: `${(item.score / 100) * 280}px`,
-                  }}
-                />
-              </div>
+    <Sheet
+      title={t("profile.perf.title")}
+      description={t("profile.perf.desc")}
+      bodyClassName=""
+      actions={
+        examTypeOptions.length > 1 ? (
+          <SelectInput
+            value={examTypeFilter}
+            onChange={(e) => onExamTypeFilterChange(e.target.value)}
+            aria-label={t("profile.perf.exam")}
+            className="h-9 min-w-[10rem] text-[13px]"
+          >
+            {examTypeOptions.map((o) => (
+              <option key={o} value={o}>
+                {o === "ALL" ? t("common.allExams") : o}
+              </option>
             ))}
-          </div>
+          </SelectInput>
+        ) : null
+      }
+    >
+      {rows.length === 0 ? (
+        <p className="px-6 py-10 text-center text-sm text-fg-subtle">{t("home.kpi.noMarks")}</p>
+      ) : (
+        <div className="diary-margin">
+          <ul className="divide-y divide-line-subtle">
+            {rows.map((r) => (
+              <li
+                key={r.subject}
+                className="grid grid-cols-[minmax(0,1fr)_3rem] items-center gap-x-4 gap-y-2 py-3 pl-8 pr-4 sm:grid-cols-[minmax(7rem,14rem)_minmax(0,1fr)_3.5rem] sm:pl-10 sm:pr-6"
+              >
+                <span className="truncate text-sm font-medium capitalize text-fg">{r.subject.toLowerCase()}</span>
+                <span className="text-right font-display text-[19px] font-medium leading-none text-fg tabular-nums sm:order-last">
+                  {r.score}
+                  <span className="text-[13px] text-fg-subtle">%</span>
+                </span>
+                <Meter pct={r.score} tone={r.score < 35 ? "danger" : "primary"} className="col-span-2 sm:col-span-1" />
+              </li>
+            ))}
+          </ul>
+          {rows.length > 1 && (
+            <p className="flex items-center justify-between border-t border-line bg-well py-3 pl-8 pr-4 text-sm sm:pl-10 sm:pr-6">
+              <span className="text-fg-muted">{t("profile.perf.average", { pct: avg })}</span>
+              <span className="text-xs text-fg-subtle">{t("profile.kpi.acrossSubjects", { n: rows.length })}</span>
+            </p>
+          )}
         </div>
-      </div>
-
-      {/* Separate Row for Subject Labels (Outside the Chart Container) */}
-      <div className="flex justify-around mt-4 pl-12 pr-2">
-        {filteredPerformance.map((item) => (
-          <span key={item.subject} className="text-fg-muted text-xs font-medium tracking-wide w-[15%] text-center">
-            {item.subject}
-          </span>
-        ))}
-      </div>
-    </section>
+      )}
+    </Sheet>
   );
 }

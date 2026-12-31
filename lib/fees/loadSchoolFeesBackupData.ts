@@ -212,6 +212,7 @@ export async function loadAllSchoolFeeBackupTransactions(schoolId: string): Prom
         gateway: true,
         transactionId: true,
         hyperpgTxnId: true,
+        upiUtr: true,
         status: true,
         createdAt: true,
         collectedByName: true,
@@ -331,7 +332,8 @@ export async function loadAllSchoolFeeBackupTransactions(schoolId: string): Prom
       gateway: p.gateway,
       createdAt: p.createdAt.toISOString(),
       transactionId: p.transactionId,
-      hyperpgTxnId: p.hyperpgTxnId,
+      // Reports read this as "the online bank reference": the UPI UTR, or the old gateway's txn id.
+      hyperpgTxnId: p.upiUtr ?? p.hyperpgTxnId,
       collectedByName:
         resolvePaymentCollectorDisplayName(
           p.collectedByName,

@@ -28,7 +28,7 @@ export default function NewsFeed() {
         <SaPageHeader
           eyebrow="Communication"
           title="News Feed"
-          description="Create and manage school announcements. You can download images from each post. Posts older than 7 days are removed automatically to keep storage manageable."
+          description="Announcements for parents and staff. Posts are removed automatically after 7 days."
         />
 
         <CreatePost onPublished={onPublished} />

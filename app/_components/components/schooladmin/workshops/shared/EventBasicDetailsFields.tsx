@@ -40,7 +40,7 @@ export function EventBasicDetailsFields({
 }) {
   return (
     <div className="space-y-5">
-      <div className="text-xs font-bold text-fg-subtle uppercase tracking-wider">
+      <div className="text-sm font-semibold text-fg">
         Basic Details
       </div>
 
@@ -52,7 +52,7 @@ export function EventBasicDetailsFields({
         variant="glass"
       />
 
-      <div className="text-xs font-bold text-fg-subtle uppercase tracking-wider mt-4">
+      <div className="mt-4 text-sm font-semibold text-fg">
         Target Audience
       </div>
       <div>

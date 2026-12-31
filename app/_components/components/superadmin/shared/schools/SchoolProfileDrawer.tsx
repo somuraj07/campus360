@@ -17,6 +17,8 @@ import {
 import { formatAmount } from "../../../../utils/format";
 import type { SchoolRow } from "../../Schools";
 import { InitialsAvatar, btnClass } from "../ui";
+import { SchoolThemeEditor } from "./SchoolThemeEditor";
+import type { SchoolThemeConfig } from "@/lib/school/schoolTheme";
 
 function Stat({ icon: Icon, label, value }: { icon: typeof Users; label: string; value: string }) {
   return (
@@ -38,6 +40,7 @@ export function SchoolProfileDrawer({
   deleteBusy,
   onDownload,
   onRequestDelete,
+  onThemeSaved,
 }: {
   school: SchoolRow | null;
   onClose: () => void;
@@ -45,6 +48,7 @@ export function SchoolProfileDrawer({
   deleteBusy: boolean;
   onDownload: (s: SchoolRow) => void;
   onRequestDelete: (s: SchoolRow) => void;
+  onThemeSaved: (schoolId: string, config: SchoolThemeConfig, logoUrl: string | null) => void;
 }) {
   useEffect(() => {
     if (!school) return;
@@ -148,6 +152,11 @@ export function SchoolProfileDrawer({
                 </div>
               </dl>
             </div>
+          </section>
+
+          <section>
+            <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-fg-subtle">Appearance</h3>
+            <SchoolThemeEditor school={s} onSaved={(config, logoUrl) => onThemeSaved(s.id, config, logoUrl)} />
           </section>
 
           <section>

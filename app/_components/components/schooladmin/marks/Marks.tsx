@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, lazy, Suspense } from "react";
-import { SaPage, SaPageHeader, Segmented, LoadingBlock } from "../../common/ui";
+import { SaPage, SaPageHeader, LoadingBlock } from "../../common/ui";
 import { ClipboardList, Download } from "lucide-react";
 
 const TeacherReportCard = lazy(() => import("../../teacher/marks/ReportCard"));
@@ -15,37 +15,36 @@ export default function SchoolAdminMarksTab() {
     <SaPage>
       <SaPageHeader
         eyebrow="Academics"
-        title={subTab === "report-card" ? "Report Card" : "Download Reports"}
-        description={
-          subTab === "report-card"
-            ? "View student report cards and download class PDFs (2 students per A4)"
-            : "Download consolidated marks for all classes or selected sections as Excel or PDF"
-        }
-        actions={
-          <Segmented
-            value={subTab}
-            onChange={setSubTab}
-            options={[
-              {
-                value: "download",
-                label: (
-                  <span className="inline-flex items-center gap-1.5">
-                    <Download size={14} /> Download Reports
-                  </span>
-                ),
-              },
-              {
-                value: "report-card",
-                label: (
-                  <span className="inline-flex items-center gap-1.5">
-                    <ClipboardList size={14} /> Report Card
-                  </span>
-                ),
-              },
-            ]}
-          />
-        }
+        title="Marks & reports"
+        description="Download consolidated marks, or view and print student report cards."
       />
+
+      <nav
+        role="tablist"
+        aria-label="Marks sections"
+        className="sticky top-0 z-20 -mx-1 flex gap-1 overflow-x-auto border-b border-line bg-canvas/95 px-1 backdrop-blur supports-[backdrop-filter]:bg-canvas/80"
+      >
+        {(
+          [
+            ["download", "Download marks", Download],
+            ["report-card", "Report cards", ClipboardList],
+          ] as const
+        ).map(([value, label, Icon]) => (
+          <button
+            key={value}
+            type="button"
+            role="tab"
+            aria-selected={subTab === value}
+            onClick={() => setSubTab(value)}
+            className={`-mb-px inline-flex shrink-0 items-center gap-2 border-b-2 px-3 py-3 text-sm font-medium transition-colors ${
+              subTab === value ? "border-primary text-fg" : "border-transparent text-fg-subtle hover:border-line-strong hover:text-fg"
+            }`}
+          >
+            <Icon size={15} />
+            {label}
+          </button>
+        ))}
+      </nav>
 
       <Suspense fallback={<LoadingBlock />}>
         {subTab === "report-card" ? (

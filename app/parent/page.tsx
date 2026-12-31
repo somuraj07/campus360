@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useSession } from "next-auth/react";
 import RequiredRoles from "@/app/_components/auth/RequiredRoles";
@@ -28,23 +28,29 @@ import {
 } from "@/lib/parent/loadParentPortal";
 import ParentConsentGate from "@/app/_components/components/parent/ParentConsentGate";
 import { Lock } from "lucide-react";
+import {
+  ParentI18nProvider,
+  ParentLanguageSwitcher,
+  useParentT,
+  type MsgKey,
+} from "@/app/_components/i18n/parent/ParentI18n";
 
-const PARENT_TAB_TITLES: Record<string, string> = {
-  dashboard: "Home",
-  profile: "Profile",
-  homework: "Homework",
-  timetable: "Timetable",
-  attendance: "Attendance",
-  marks: "Marks",
-  exams: "Exams & Syllabus",
-  fees: "Fees",
-  chat: "Chat",
-  workshops: "Workshops",
-  certificates: "Certificates",
-  leave: "Leave Application",
-  settings: "Settings",
-  analytics: "Analytics",
-  subscription: "Subscription",
+const NAV_KEYS: Record<string, MsgKey> = {
+  analytics: "nav.analytics",
+  dashboard: "nav.dashboard",
+  profile: "nav.profile",
+  homework: "nav.homework",
+  timetable: "nav.timetable",
+  attendance: "nav.attendance",
+  marks: "nav.marks",
+  exams: "nav.exams",
+  chat: "nav.chat",
+  workshops: "nav.workshops",
+  certificates: "nav.certificates",
+  fees: "nav.fees",
+  leave: "nav.leave",
+  settings: "nav.settings",
+  subscription: "nav.subscription",
 };
 
 type SubscriptionStatusResponse = {
@@ -62,7 +68,17 @@ type SubscriptionStatusResponse = {
 function ParentDashboardInner() {
   const { data: session } = useSession();
   const tab = useSearchParams().get("tab") ?? "dashboard";
-  const title = PARENT_TAB_TITLES[tab] ?? tab.toUpperCase();
+  const { t } = useParentT();
+  const title = NAV_KEYS[tab] ? t(NAV_KEYS[tab]) : tab;
+  const menuItems = useMemo(
+    () =>
+      PARENT_MENU_ITEMS.map((item) => ({
+        ...item,
+        label: item.action === "logout" ? t("nav.logout") : item.tab && NAV_KEYS[item.tab] ? t(NAV_KEYS[item.tab]) : item.label,
+        description: item.tab === "analytics" ? t("nav.analytics.desc") : item.description,
+      })),
+    [t]
+  );
   const [profile, setProfile] = useState({
     name: session?.user?.name ?? "Parent",
     subtitle: "Parent",
@@ -216,9 +232,17 @@ function ParentDashboardInner() {
       <AppLayout
         activeTab={tab}
         title={title}
-        menuItems={PARENT_MENU_ITEMS}
+        menuItems={menuItems}
         profile={profile}
         enableSwitchAccounts
+        headerActions={<ParentLanguageSwitcher />}
+        chromeLabels={{
+          welcomeBack: t("chrome.welcomeBack"),
+          confirmLogout: t("chrome.confirmLogout"),
+          logoutMessage: t("chrome.logoutMessage"),
+          logout: t("nav.logout"),
+          cancel: t("chrome.cancel"),
+        }}
       >
         <div className="relative min-h-[70vh]">
           <ParentConsentGate />
@@ -228,27 +252,21 @@ function ParentDashboardInner() {
             <>
               <div className="fixed inset-0 z-30 bg-overlay pointer-events-none" />
               <div className="fixed left-1/2 top-1/2 z-40 -translate-x-1/2 -translate-y-1/2 px-4 w-full max-w-sm">
-                <div className="max-w-sm w-full rounded-2xl bg-black/80 border border-line p-6 text-center text-fg shadow-card">
-                  <div className="flex justify-center mb-3">
-                    <div className="h-10 w-10 rounded-full bg-elev-2 flex items-center justify-center">
-                      <Lock className="w-5 h-5 text-primary" />
+                <div className="w-full max-w-sm rounded-2xl border border-line bg-surface p-6 text-center text-fg shadow-pop">
+                  <div className="mb-3 flex justify-center">
+                    <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/10">
+                      <Lock className="h-6 w-6 text-primary" />
                     </div>
                   </div>
-                  <h3 className="text-base font-semibold mb-1">Subscription required</h3>
-                  <p className="text-xs text-fg-muted mb-3">
-                    To enjoy all RS Solutions features for your child, please activate your parent subscription.
-                  </p>
-                  <p className="text-[11px] text-fg-muted mb-4">
-                    Once subscribed, attendance, homework, analytics and more will be fully unlocked for you.
-                  </p>
+                  <h3 className="mb-1.5 text-lg font-semibold">{t("sub.required.title")}</h3>
+                  <p className="mb-2 text-sm text-fg-muted">{t("sub.required.body")}</p>
+                  <p className="mb-5 text-xs text-fg-subtle">{t("sub.required.body2")}</p>
                   <button
                     type="button"
-                    onClick={() =>
-                      (window.location.href = "/parent?tab=subscription")
-                    }
-                    className="inline-flex items-center justify-center px-4 py-2 text-xs font-semibold rounded-lg bg-primary text-on-primary hover:bg-primary-hover"
+                    onClick={() => (window.location.href = "/parent?tab=subscription")}
+                    className="inline-flex h-11 w-full items-center justify-center rounded-lg bg-primary px-4 text-sm font-semibold text-on-primary hover:bg-primary-hover"
                   >
-                    Go to Subscription
+                    {t("sub.required.cta")}
                   </button>
                 </div>
               </div>
@@ -269,7 +287,9 @@ export default function ParentDashboardContent() {
         </div>
       }
     >
-      <ParentDashboardInner />
+      <ParentI18nProvider>
+        <ParentDashboardInner />
+      </ParentI18nProvider>
     </Suspense>
   );
 }

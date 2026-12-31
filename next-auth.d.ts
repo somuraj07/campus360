@@ -20,6 +20,10 @@ declare module "next-auth" {
       studentId?: string | null;
       allowedFeatures?: string[];
       schoolIsActive?: boolean; // when false, school is paused (all tabs blocked)
+      /** Epoch ms when the school's trial/plan ends; null = never lapses. See lib/billing/access.ts. */
+      accessEndsAt?: number | null;
+      /** LEGACY | TRIAL | ACTIVE */
+      planStatus?: string | null;
     } & DefaultSession["user"];
   }
 }
@@ -33,6 +37,9 @@ declare module "next-auth/jwt" {
     studentId?: string | null;
     allowedFeatures?: string[];
     schoolIsActive?: boolean;
+    /** Epoch ms when the school's trial/plan ends; null = never lapses; undefined = not loaded yet. */
+    accessEndsAt?: number | null;
+    planStatus?: string | null;
     image?: string | null;
     /** Superadmin: session cookie only (no persistent login across browser restarts). */
     sessionOnly?: boolean;

@@ -1,7 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { Eye, Pencil, Trash2, Search } from "lucide-react";
+import { Eye, Pencil, Trash2, Users } from "lucide-react";
+import { Badge, EmptyState, InitialsAvatar, LoadingBlock, Panel, SearchBox } from "../../common/ui";
+import InlinePagination from "../schooladmincomponents/InlinePagination";
 import ShowTeacher from "./ShowTeacher";
 
 /* ================= Types ================= */
@@ -51,250 +53,131 @@ export default function TeachersList({
   const [viewTeacher, setViewTeacher] =
     useState<TeacherRow | null>(null);
 
+  const statusBadge = (t: TeacherRow) =>
+    t.status === "Active" ? (
+      <Badge tone="green" dot>
+        Active
+      </Badge>
+    ) : (
+      <Badge tone="gold" dot>
+        On leave
+      </Badge>
+    );
+
+  const rowActions = (t: TeacherRow) => (
+    <div className="flex justify-end gap-0.5">
+      <button type="button" onClick={() => setViewTeacher(t)} className={ROW_BTN} title="View" aria-label={`View ${t.name}`}>
+        <Eye size={15} />
+      </button>
+      <button type="button" onClick={() => onEditTeacher(t)} className={ROW_BTN} title="Edit" aria-label={`Edit ${t.name}`}>
+        <Pencil size={15} />
+      </button>
+      <button
+        type="button"
+        onClick={() => onDelete(t.id)}
+        className={`${ROW_BTN} hover:!bg-red-500/10 hover:!text-red-600`}
+        title="Delete"
+        aria-label={`Delete ${t.name}`}
+      >
+        <Trash2 size={15} />
+      </button>
+    </div>
+  );
+
   return (
-    <div className="w-full">
-      {/* Desktop table */}
-      <div className="rounded-2xl overflow-hidden border border-line bg-elev-1 hidden md:block">
-
-        {/* ===== Header ===== */}
-        <div className="flex items-center justify-between px-8 py-6 border-b border-line">
-          <h2 className="text-xl font-semibold text-fg">
-            All Teachers ({filteredTeachers.length})
-          </h2>
-
-          <div className="relative w-64">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-fg-muted" />
-            <input
-              type="text"
-              placeholder="Search list..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full pl-9 pr-4 py-2 rounded-xl 
-                bg-well border border-line 
-                text-sm text-fg placeholder:text-fg-faint 
-                focus:outline-none focus:ring-2 focus:ring-primary"
-            />
-          </div>
-        </div>
-
-        {/* ===== Table ===== */}
-        <div className="w-full overflow-x-auto">
-          <table className="min-w-[1100px] w-full text-sm text-fg-muted">
-            <thead className="text-fg-muted uppercase text-xs tracking-wider">
-              <tr className="border-b border-line text-left">
-                <th className="px-6 py-4">Teacher ID</th>
-                <th className="px-6 py-4">Name</th>
-                <th className="px-6 py-4">Subject</th>
-                <th className="px-6 py-4 text-center">Attendance</th>
-                <th className="px-6 py-4">Phone</th>
-                <th className="px-6 py-4">Status</th>
-                <th className="px-6 py-4 text-center">Actions</th>
-              </tr>
-            </thead>
-
-            <tbody>
-              {pagedTeachers.map((teacher) => (
-                <tr
-                  key={teacher.id}
-                  className="border-t border-line hover:bg-elev-2 transition-colors"
-                >
-                  {/* Teacher ID */}
-                  <td className="px-6 py-5 text-fg-muted font-medium">
-                    {teacher.teacherId}
-                  </td>
-
-                  {/* Name + Avatar */}
-                  <td className="px-6 py-5 flex items-center gap-4">
-                    <img
-                      src={teacher.avatar}
-                      alt=""
-                      className="w-12 h-12 rounded-xl object-cover"
-                    />
-                    <span className="font-semibold text-fg">
-                      {teacher.name}
-                    </span>
-                  </td>
-
-                  {/* Subject */}
-                  <td className="px-6 py-5">{teacher.subject}</td>
-
-                  {/* Attendance */}
-                  <td className="px-6 py-5 text-center">
-                    <div className="flex items-center justify-center gap-3">
-                      <div className="w-24 h-2 bg-elev-2 rounded-full overflow-hidden">
-                        <div
-                          className="h-full bg-primary rounded-full"
-                          style={{ width: `${teacher.attendance}%` }}
-                        />
-                      </div>
-                      <span className="text-primary font-semibold text-sm">
-                        {teacher.attendance}%
-                      </span>
-                    </div>
-                  </td>
-
-                  {/* Phone */}
-                  <td className="px-6 py-5">{teacher.phone}</td>
-
-                  {/* Status */}
-                  <td className="px-6 py-5">
-                    <span
-                      className={`px-4 py-1.5 rounded-full text-xs font-semibold
-                        border
-                        ${
-                          teacher.status === "Active"
-                            ? "bg-primary/10 text-primary border-primary/30 "
-                            : "bg-orange-400/10 text-orange-700 dark:text-orange-300 border-orange-400/30 shadow-[0_0_10px_rgba(251,146,60,0.4)]"
-                        }`}
-                    >
-                      {teacher.status}
-                    </span>
-                  </td>
-
-                  {/* Actions */}
-                  <td className="px-6 py-5 text-center">
-                    <div className="flex items-center justify-center gap-4">
-                      <button
-                        onClick={() => setViewTeacher(teacher)}
-                        className="text-fg-muted hover:text-primary transition-colors"
-                      >
-                        <Eye size={18} />
-                      </button>
-
-                      <button
-                        onClick={() => onEditTeacher(teacher)}
-                        className="text-fg-muted hover:text-yellow-700 dark:hover:text-yellow-400 transition-colors"
-                      >
-                        <Pencil size={18} />
-                      </button>
-
-                      <button
-                        onClick={() => onDelete(teacher.id)}
-                        className="text-fg-muted hover:text-red-700 dark:hover:text-red-400 transition-colors"
-                      >
-                        <Trash2 size={18} />
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-
-              {pagedTeachers.length === 0 && (
-                <tr>
-                  <td
-                    colSpan={7}
-                    className="text-center py-10 text-fg-muted"
-                  >
-                    No teachers found.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      {/* Mobile cards */}
-      <div className="md:hidden space-y-4 pb-4">
-        <div className="relative">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-fg-muted" />
-          <input
-            type="text"
-            placeholder="Search teachers..."
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-elev-1 border border-line text-sm text-fg placeholder:text-fg-faint focus:outline-none focus:border-primary/50"
-          />
-        </div>
-        <h2 className="text-base font-semibold text-fg">
-          All Teachers ({filteredTeachers.length})
-        </h2>
-        {totalPages > 1 && (
-          <div className="flex items-center justify-between gap-4 py-2">
-            <button
-              type="button"
-              onClick={() => setPage(Math.max(1, page - 1))}
-              disabled={page <= 1}
-              className="px-4 py-2 rounded-xl bg-elev-1 border border-line text-sm font-medium disabled:opacity-50"
-            >
-              Previous
-            </button>
-            <span className="text-sm text-fg-muted">
-              Page {page} of {totalPages}
-            </span>
-            <button
-              type="button"
-              onClick={() => setPage(Math.min(totalPages, page + 1))}
-              disabled={page >= totalPages}
-              className="px-4 py-2 rounded-xl bg-elev-1 border border-line text-sm font-medium disabled:opacity-50"
-            >
-              Next
-            </button>
-          </div>
-        )}
-        {teachersLoading ? (
-          <div className="py-8 text-center text-fg-muted text-sm">Loading…</div>
-        ) : pagedTeachers.length === 0 ? (
-          <div className="rounded-2xl border border-line bg-elev-1 p-8 text-center text-fg-muted text-sm">
-            No teachers found.
-          </div>
-        ) : (
-          pagedTeachers.map((teacher) => (
-            <div
-              key={teacher.id}
-              className="rounded-2xl border border-line bg-elev-1 p-4 sm:p-5 space-y-3"
-            >
-              <div className="flex items-center gap-3">
-                <img
-                  src={teacher.avatar}
-                  alt=""
-                  className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl object-cover border border-line shrink-0"
-                />
+    <Panel
+      title="All teachers"
+      description={`${filteredTeachers.length.toLocaleString("en-IN")} teacher${filteredTeachers.length === 1 ? "" : "s"}`}
+      icon={Users}
+      bodyClassName="p-0"
+      actions={<SearchBox value={searchTerm} onChange={setSearchTerm} placeholder="Search name, ID or subject" className="w-full sm:w-72" />}
+    >
+      {teachersLoading ? (
+        <LoadingBlock label="Loading teachers…" />
+      ) : pagedTeachers.length === 0 ? (
+        <EmptyState icon={Users} title="No teachers found" description={searchTerm ? "Try a different search." : undefined} />
+      ) : (
+        <>
+          {/* Mobile */}
+          <ul className="divide-y divide-line-subtle md:hidden">
+            {pagedTeachers.map((t) => (
+              <li key={t.id} className="flex items-center gap-3 px-5 py-3.5">
+                <InitialsAvatar name={t.name} src={t.avatar} />
                 <div className="min-w-0 flex-1">
-                  <h4 className="font-semibold text-fg truncate">{teacher.name}</h4>
-                  <p className="text-xs text-fg-subtle font-mono">{teacher.teacherId}</p>
-                  <span
-                    className={`inline-block mt-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${
-                      teacher.status === "Active"
-                        ? "bg-primary/10 text-primary border-primary/20"
-                        : "bg-orange-400/10 text-orange-700 dark:text-orange-400 border-orange-400/20"
-                    }`}
-                  >
-                    {teacher.status}
-                  </span>
+                  <p className="truncate text-sm font-semibold text-fg">{t.name}</p>
+                  <p className="mt-0.5 truncate text-xs text-fg-subtle">
+                    {t.subject} · <span className="font-mono">{t.teacherId}</span>
+                  </p>
+                  <div className="mt-1.5 flex items-center gap-2">
+                    {statusBadge(t)}
+                    <span className="text-xs text-fg-muted tabular-nums">{t.attendance}% attendance</span>
+                  </div>
                 </div>
-              </div>
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-                <span className="text-fg-muted">{teacher.subject}</span>
-                <span className="text-primary font-semibold">{teacher.attendance}%</span>
-                <a href={`tel:${teacher.phone}`} className="text-fg-muted hover:text-primary truncate">{teacher.phone}</a>
-              </div>
-              <div className="flex gap-2 pt-2">
-                <button
-                  onClick={() => setViewTeacher(teacher)}
-                  className="flex-1 py-2.5 rounded-xl bg-elev-1 hover:bg-elev-3 flex items-center justify-center gap-1.5 text-sm text-fg-muted"
-                >
-                  <Eye size={16} /> View
-                </button>
-                <button
-                  onClick={() => onEditTeacher(teacher)}
-                  className="flex-1 py-2.5 rounded-xl bg-primary/10 hover:bg-primary/20 flex items-center justify-center gap-1.5 text-sm text-primary border border-primary/20"
-                >
-                  <Pencil size={16} /> Edit
-                </button>
-                <button
-                  onClick={() => onDelete(teacher.id)}
-                  className="p-2.5 rounded-xl bg-red-500/10 hover:bg-red-500/20 text-red-700 dark:text-red-400 border border-red-500/20"
-                >
-                  <Trash2 size={16} />
-                </button>
-              </div>
-            </div>
-          ))
-        )}
-      </div>
+                {rowActions(t)}
+              </li>
+            ))}
+          </ul>
 
-      {/* ===== Show Modal ===== */}
+          {/* Desktop */}
+          <div className="hidden overflow-x-auto md:block">
+            <table className="w-full min-w-[900px] text-left text-sm">
+              <thead className="border-b border-line bg-well text-[11px] font-semibold uppercase tracking-wider text-fg-subtle">
+                <tr>
+                  <th className="px-5 py-2.5">Teacher</th>
+                  <th className="px-3 py-2.5">ID</th>
+                  <th className="px-3 py-2.5">Subject</th>
+                  <th className="px-3 py-2.5">Attendance</th>
+                  <th className="px-3 py-2.5">Phone</th>
+                  <th className="px-3 py-2.5">Status</th>
+                  <th className="px-5 py-2.5">
+                    <span className="sr-only">Actions</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line-subtle">
+                {pagedTeachers.map((t) => (
+                  <tr key={t.id} className="transition-colors hover:bg-elev-2">
+                    <td className="px-5 py-3">
+                      <button type="button" onClick={() => setViewTeacher(t)} className="flex items-center gap-3 text-left">
+                        <InitialsAvatar name={t.name} src={t.avatar} />
+                        <span className="font-semibold text-fg hover:text-primary">{t.name}</span>
+                      </button>
+                    </td>
+                    <td className="whitespace-nowrap px-3 py-3 font-mono text-xs text-fg-muted">{t.teacherId}</td>
+                    <td className="px-3 py-3 text-fg-muted">{t.subject}</td>
+                    <td className="px-3 py-3">
+                      <div className="flex items-center gap-2">
+                        <span className="block h-1.5 w-20 overflow-hidden rounded-full bg-elev-3">
+                          <span className="block h-full rounded-full bg-primary" style={{ width: `${t.attendance}%` }} />
+                        </span>
+                        <span className="text-xs font-medium text-fg-muted tabular-nums">{t.attendance}%</span>
+                      </div>
+                    </td>
+                    <td className="whitespace-nowrap px-3 py-3 text-fg-muted tabular-nums">
+                      {t.phone ? (
+                        <a href={`tel:${t.phone}`} className="hover:text-primary">
+                          {t.phone}
+                        </a>
+                      ) : (
+                        "—"
+                      )}
+                    </td>
+                    <td className="px-3 py-3">{statusBadge(t)}</td>
+                    <td className="px-5 py-3">{rowActions(t)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          {totalPages > 1 ? (
+            <div className="border-t border-line px-5 py-3">
+              <InlinePagination page={page} totalPages={totalPages} onChange={setPage} />
+            </div>
+          ) : null}
+        </>
+      )}
+
       {viewTeacher && (
         <ShowTeacher
           teacher={viewTeacher}
@@ -305,6 +188,9 @@ export default function TeachersList({
           }}
         />
       )}
-    </div>
+    </Panel>
   );
 }
+
+const ROW_BTN =
+  "inline-flex h-8 w-8 items-center justify-center rounded-lg text-fg-subtle transition-colors hover:bg-elev-3 hover:text-fg";

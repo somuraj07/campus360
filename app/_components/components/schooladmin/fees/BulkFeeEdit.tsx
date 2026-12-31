@@ -4,49 +4,23 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import toast from "react-hot-toast";
 import { fetchClassList } from "@/lib/api/classList";
 import { formatRupee } from "@/lib/formatRupee";
-import { fieldClass } from "../../common/ui";
+import { Eye, Users } from "lucide-react";
+import { BulkFeeHistory, BulkFeePlanTable, type HistoryRow, type Plan } from "./shared/bulk-fee-edit";
+import {
+  Alert,
+  EmptyState,
+  FormStep,
+  LoadingBlock,
+  SearchBox,
+  btnClass,
+  fieldClass,
+  fieldLabelClass,
+} from "../../common/ui";
 
 type PickStudent = { id: string; admissionNumber: string; name: string; className: string; residency: string };
 type ClassOption = { id: string; name: string; section: string | null };
 
-type PlanItem = {
-  studentId: string;
-  admissionNumber: string;
-  name: string | null;
-  className: string;
-  action: "CREATE" | "UPDATE" | "SKIP";
-  reason?: string;
-  currentAmount: number;
-  newAmount: number;
-  delta: number;
-  paidOnHead: number;
-};
-type Plan = { headName: string; amount: number; items: PlanItem[]; willChange: number; skipped: number; totalDelta: number };
-
-type HistoryRow = {
-  id: string;
-  headName: string;
-  amount: number;
-  status: string;
-  actorName: string | null;
-  studentCount: number;
-  totalDelta: number;
-  createdAt: string;
-  undoneAt: string | null;
-  undoneByName: string | null;
-};
-
 const inputClass = fieldClass;
-const btn =
-  "rounded-xl px-4 py-2 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50";
-
-function fmtDate(value: string): string {
-  const d = new Date(value);
-  return Number.isNaN(d.getTime())
-    ? "-"
-    : d.toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
-}
-
 async function api<T>(url: string, init?: RequestInit): Promise<{ ok: boolean; data: T & { message?: string } }> {
   const res = await fetch(url, { credentials: "include", cache: "no-store", ...init });
   const data = (await res.json().catch(() => ({}))) as T & { message?: string };
@@ -210,74 +184,69 @@ export default function BulkFeeEdit() {
   };
 
   return (
-    <section className="rounded-2xl border border-line bg-elev-1 p-4 sm:p-6">
-      <h3 className="text-lg font-semibold">Bulk fee edit</h3>
-      <p className="mt-1 text-sm text-fg-muted">
-        Set one fee head (for example Hostel Fee or Transport) to the same amount for many students at once. Only this
-        year&apos;s records change. You see every student&apos;s before and after first, and the whole change can be undone.
-        School, class and section fees are not touched: a student who already gets a fee with that name from one of those is
-        skipped.
-      </p>
+    <div className="space-y-5">
+      <Alert tone="info">
+        Sets one fee head (e.g. Hostel Fee or Transport) to the same amount for many students. Only this year&apos;s records
+        change, you review every before/after first, and the whole edit can be undone. Students who already get a fee with
+        that name from the school, class or section are skipped.
+      </Alert>
 
-      <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <label className="block text-xs text-fg-muted">
-          Class
-          <select className={`${inputClass} mt-1`} value={classId} onChange={(e) => setClassId(e.target.value)}>
-            <option value="">All classes</option>
-            {classes.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-                {c.section ? ` - ${c.section}` : ""}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="block text-xs text-fg-muted">
-          Residency
-          <select className={`${inputClass} mt-1`} value={residency} onChange={(e) => setResidency(e.target.value)}>
-            <option value="">Hostel and day scholars</option>
-            <option value="HOSTELLER">Hostellers only</option>
-            <option value="DAY_SCHOLAR">Day scholars only</option>
-          </select>
-        </label>
-        <label className="block text-xs text-fg-muted">
-          Fee head name
-          <input
-            className={`${inputClass} mt-1`}
-            value={headName}
-            onChange={(e) => {
-              setHeadName(e.target.value);
-              setPlan(null);
-            }}
-            placeholder="e.g. Hostel Fee"
-            maxLength={100}
-          />
-        </label>
-        <label className="block text-xs text-fg-muted">
-          Amount (₹) for the full year
-          <input
-            className={`${inputClass} mt-1`}
-            inputMode="decimal"
-            value={amount}
-            onChange={(e) => {
-              setAmount(e.target.value);
-              setPlan(null);
-            }}
-            placeholder="e.g. 71500"
-          />
-        </label>
-      </div>
+      <FormStep step={1} title="What to set" description="The fee head and its full-year amount">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <label className="block">
+            <span className={fieldLabelClass}>Fee head name</span>
+            <input
+              className={inputClass}
+              value={headName}
+              onChange={(e) => {
+                setHeadName(e.target.value);
+                setPlan(null);
+              }}
+              placeholder="e.g. Hostel Fee"
+              maxLength={100}
+            />
+          </label>
+          <label className="block">
+            <span className={fieldLabelClass}>Amount for the year (₹)</span>
+            <input
+              className={`${inputClass} tabular-nums`}
+              inputMode="decimal"
+              value={amount}
+              onChange={(e) => {
+                setAmount(e.target.value);
+                setPlan(null);
+              }}
+              placeholder="e.g. 71500"
+            />
+          </label>
+          <label className="block">
+            <span className={fieldLabelClass}>Class</span>
+            <select className={inputClass} value={classId} onChange={(e) => setClassId(e.target.value)}>
+              <option value="">All classes</option>
+              {classes.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                  {c.section ? ` - ${c.section}` : ""}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="block">
+            <span className={fieldLabelClass}>Residency</span>
+            <select className={inputClass} value={residency} onChange={(e) => setResidency(e.target.value)}>
+              <option value="">Hostel and day scholars</option>
+              <option value="HOSTELLER">Hostellers only</option>
+              <option value="DAY_SCHOLAR">Day scholars only</option>
+            </select>
+          </label>
+        </div>
+      </FormStep>
 
-      <div className="mt-4 rounded-xl border border-line bg-well p-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <input
-            className={`${inputClass} max-w-xs`}
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search name or admission no."
-          />
-          <button type="button" onClick={selectAllVisible} className={`${btn} border border-line text-fg hover:bg-elev-2`}>
-            Select shown (max {maxPick})
+      <FormStep step={2} title="Who" description={`Tick up to ${maxPick} students`}>
+        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+          <SearchBox value={search} onChange={setSearch} placeholder="Search name or admission no." className="sm:w-72" />
+          <button type="button" onClick={selectAllVisible} className={btnClass("secondary", "sm")}>
+            Select shown
           </button>
           <button
             type="button"
@@ -285,113 +254,103 @@ export default function BulkFeeEdit() {
               setSelected(new Set());
               setPlan(null);
             }}
-            className={`${btn} border border-line text-fg hover:bg-elev-2`}
+            className={btnClass("ghost", "sm")}
           >
             Clear
           </button>
-          <span className="text-xs text-fg-muted">
-            {selected.size} selected{selected.size > maxPick ? ` (over the ${maxPick} limit)` : ""} · {students.length} students
+          <span className={`text-xs sm:ml-auto ${selected.size > maxPick ? "font-medium text-red-700 dark:text-red-400" : "text-fg-subtle"}`}>
+            <span className="font-semibold text-fg tabular-nums">{selected.size}</span> selected
+            {selected.size > maxPick ? ` — over the ${maxPick} limit` : ""} · {students.length.toLocaleString("en-IN")} students
           </span>
         </div>
-        <div className="mt-3 max-h-64 overflow-y-auto rounded-lg border border-line-subtle">
+        <div className="mt-3 max-h-72 overflow-y-auto rounded-xl border border-line">
           {loadingStudents ? (
-            <p className="p-4 text-sm text-fg-muted">Loading students…</p>
+            <LoadingBlock label="Loading students…" />
           ) : visible.length === 0 ? (
-            <p className="p-4 text-sm text-fg-muted">No students found.</p>
+            <EmptyState icon={Users} title="No students found" description="Change the class, residency or search." />
           ) : (
             <ul className="divide-y divide-line-subtle text-sm">
-              {visible.map((s) => (
-                <li key={s.id}>
-                  <label className="flex cursor-pointer items-center gap-3 px-3 py-2 hover:bg-elev-2">
-                    <input type="checkbox" checked={selected.has(s.id)} onChange={() => toggle(s.id)} />
-                    <span className="min-w-0 flex-1 truncate text-fg">{s.name || "-"}</span>
-                    <span className="font-mono text-xs text-fg-muted">{s.admissionNumber}</span>
-                    <span className="hidden text-xs text-fg-muted sm:inline">{s.className}</span>
-                    <span className="text-xs text-fg-subtle">{s.residency}</span>
-                  </label>
-                </li>
-              ))}
+              {visible.map((st) => {
+                const on = selected.has(st.id);
+                return (
+                  <li key={st.id}>
+                    <label
+                      className={`flex cursor-pointer items-center gap-3 px-4 py-2.5 transition-colors ${on ? "bg-primary/[0.05]" : "hover:bg-elev-2"}`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={on}
+                        onChange={() => toggle(st.id)}
+                        className="h-4 w-4 shrink-0 rounded border-line-strong accent-primary"
+                      />
+                      <span className="min-w-0 flex-1 truncate font-medium text-fg">{st.name || "—"}</span>
+                      <span className="font-mono text-xs text-fg-subtle">{st.admissionNumber}</span>
+                      <span className="hidden w-24 truncate text-xs text-fg-muted sm:inline">{st.className}</span>
+                      <span className="hidden w-24 truncate text-right text-xs text-fg-subtle md:inline">{st.residency}</span>
+                    </label>
+                  </li>
+                );
+              })}
             </ul>
           )}
         </div>
-      </div>
+      </FormStep>
 
-      <div className="mt-4 flex flex-wrap items-center gap-3">
-        <button type="button" onClick={() => void preview()} disabled={!canPreview || busy !== null} className={`${btn} bg-primary text-on-primary hover:bg-primary-hover`}>
-          {busy === "preview" ? "Checking…" : "Preview changes"}
-        </button>
-        {error ? <p className="text-sm text-red-700 dark:text-red-300">{error}</p> : null}
-      </div>
-
-      {plan ? (
-        <div className="mt-4 rounded-xl border border-line bg-well p-3">
-          <p className="text-sm text-fg">
-            <strong>{plan.willChange}</strong> student{plan.willChange === 1 ? "" : "s"} will change
-            {plan.skipped > 0 ? `, ${plan.skipped} skipped` : ""}. Total change in fees:{" "}
-            <strong>
-              {plan.totalDelta >= 0 ? "+" : "-"}₹{formatRupee(Math.abs(plan.totalDelta))}
-            </strong>
-            .
-          </p>
-          <div className="mt-3 max-h-80 overflow-auto rounded-lg border border-line-subtle">
-            <table className="w-full min-w-[640px] text-left text-xs">
-              <thead>
-                <tr className="bg-elev-1 text-[11px] uppercase tracking-wider text-fg-muted">
-                  <th className="px-3 py-2">Student</th>
-                  <th className="px-3 py-2">Class</th>
-                  <th className="px-3 py-2 text-right">Now</th>
-                  <th className="px-3 py-2 text-right">After</th>
-                  <th className="px-3 py-2 text-right">Change</th>
-                  <th className="px-3 py-2">Note</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-line-subtle text-fg">
-                {plan.items.map((i) => (
-                  <tr key={i.studentId} className={i.action === "SKIP" ? "text-fg-subtle" : ""}>
-                    <td className="px-3 py-2">
-                      {i.name || "-"} <span className="font-mono text-fg-subtle">{i.admissionNumber}</span>
-                    </td>
-                    <td className="px-3 py-2">{i.className || "-"}</td>
-                    <td className="px-3 py-2 text-right tabular-nums">₹{formatRupee(i.currentAmount)}</td>
-                    <td className="px-3 py-2 text-right tabular-nums">{i.action === "SKIP" ? "-" : `₹${formatRupee(i.newAmount)}`}</td>
-                    <td className="px-3 py-2 text-right tabular-nums">
-                      {i.action === "SKIP" ? "-" : `${i.delta >= 0 ? "+" : "-"}₹${formatRupee(Math.abs(i.delta))}`}
-                    </td>
-                    <td className="px-3 py-2">{i.action === "SKIP" ? i.reason : i.action === "CREATE" ? "Fee will be added" : "Fee will be changed"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <div className="mt-3">
-            <button type="button" onClick={() => void apply()} disabled={plan.willChange === 0 || busy !== null} className={`${btn} bg-amber-400 text-black hover:bg-amber-300`}>
-              {busy === "apply" ? "Applying…" : `Apply to ${plan.willChange} student${plan.willChange === 1 ? "" : "s"}`}
-            </button>
-          </div>
+      <FormStep step={3} title="Review & apply" description="Check every student's before and after">
+        <div className="flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            onClick={() => void preview()}
+            disabled={!canPreview || busy !== null}
+            className={btnClass(plan ? "secondary" : "primary")}
+          >
+            <Eye size={16} />
+            {busy === "preview" ? "Checking…" : plan ? "Preview again" : "Preview changes"}
+          </button>
+          {!canPreview && !plan ? (
+            <span className="text-xs text-fg-subtle">Fill in step 1 and pick students to preview.</span>
+          ) : null}
         </div>
-      ) : null}
+        {error ? (
+          <div className="mt-3">
+            <Alert tone="error">{error}</Alert>
+          </div>
+        ) : null}
 
-      <h4 className="mt-6 text-sm font-semibold text-fg">Recent bulk edits</h4>
-      {history.length === 0 ? (
-        <p className="mt-2 text-sm text-fg-muted">No bulk edits yet.</p>
-      ) : (
-        <ul className="mt-2 space-y-2">
-          {history.map((h) => (
-            <li key={h.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-well px-3 py-2 text-xs text-fg-muted">
-              <span>
-                <strong className="text-fg">{h.headName}</strong> set to ₹{formatRupee(h.amount)} for {h.studentCount} students (
-                {h.totalDelta >= 0 ? "+" : "-"}₹{formatRupee(Math.abs(h.totalDelta))}) by {h.actorName ?? "unknown"} on {fmtDate(h.createdAt)}
-                {h.status === "UNDONE" ? ` · undone ${h.undoneAt ? fmtDate(h.undoneAt) : ""}${h.undoneByName ? ` by ${h.undoneByName}` : ""}` : ""}
-              </span>
-              {h.status === "APPLIED" ? (
-                <button type="button" onClick={() => void undo(h)} disabled={busy !== null} className={`${btn} border border-amber-400/40 py-1 text-amber-800 dark:text-amber-200 hover:bg-amber-400/10`}>
-                  Undo
-                </button>
-              ) : null}
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
+        {plan ? (
+          <div className="mt-4 space-y-4">
+            <dl className="grid grid-cols-3 gap-3">
+              <div className="rounded-xl border border-line bg-surface px-4 py-3">
+                <dt className="text-xs text-fg-subtle">Will change</dt>
+                <dd className="mt-1 text-xl font-semibold text-fg tabular-nums">{plan.willChange}</dd>
+              </div>
+              <div className="rounded-xl border border-line bg-surface px-4 py-3">
+                <dt className="text-xs text-fg-subtle">Skipped</dt>
+                <dd className="mt-1 text-xl font-semibold text-fg-muted tabular-nums">{plan.skipped}</dd>
+              </div>
+              <div className="rounded-xl border border-line bg-surface px-4 py-3">
+                <dt className="text-xs text-fg-subtle">Total change</dt>
+                <dd className="mt-1 text-xl font-semibold text-fg tabular-nums">
+                  {plan.totalDelta >= 0 ? "+" : "−"}₹{formatRupee(Math.abs(plan.totalDelta))}
+                </dd>
+              </div>
+            </dl>
+            <BulkFeePlanTable items={plan.items} />
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={() => void apply()}
+                disabled={plan.willChange === 0 || busy !== null}
+                className={btnClass("primary")}
+              >
+                {busy === "apply" ? "Applying…" : `Apply to ${plan.willChange} student${plan.willChange === 1 ? "" : "s"}`}
+              </button>
+            </div>
+          </div>
+        ) : null}
+      </FormStep>
+
+      <BulkFeeHistory history={history} busy={busy !== null} onUndo={(h) => void undo(h)} />
+    </div>
   );
 }

@@ -58,7 +58,7 @@ export function EventScheduleMediaFields({
 }) {
   return (
     <div className="space-y-5">
-      <div className="text-xs font-bold text-fg-subtle uppercase tracking-wider">
+      <div className="text-sm font-semibold text-fg">
         Schedule & Media
       </div>
 
@@ -212,7 +212,7 @@ export function EventScheduleMediaFields({
           type="button"
           onClick={onPublish}
           disabled={submitting}
-          className="inline-flex items-center gap-2 rounded-xl bg-primary px-6 py-2.5 text-sm font-semibold text-on-primary shadow-card  hover:bg-primary-hover transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+          className="inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-5 text-sm font-semibold text-on-primary shadow-sm transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-55"
         >
           <Save size={16} />
           {submitting

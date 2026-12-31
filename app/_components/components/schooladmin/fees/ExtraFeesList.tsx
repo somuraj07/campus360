@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Pencil, Trash2 } from "lucide-react";
+import { ListChecks, Pencil, Trash2 } from "lucide-react";
+import { Badge, EmptyState, Panel, SearchBox, btnClass, fieldClass } from "../../common/ui";
 import type { ExtraFee } from "./types";
 import { schoolAdminStudentDetailsFeesUrl } from "./studentDetailsNav";
 import InlinePagination from "../schooladmincomponents/InlinePagination";
@@ -53,6 +54,7 @@ export default function ExtraFeesList({
 }: ExtraFeesListProps) {
   const router = useRouter();
   const [page, setPage] = useState(1);
+  const [query, setQuery] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editName, setEditName] = useState("");
   const [editAmount, setEditAmount] = useState("");
@@ -106,262 +108,187 @@ export default function ExtraFeesList({
     }
   };
 
-  const totalPages = Math.max(1, Math.ceil(extraFees.length / PAGE_SIZE));
-  const pageRows = useMemo(
-    () => extraFees.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE),
-    [extraFees, page]
+  const q = query.trim().toLowerCase();
+  const visible = useMemo(
+    () =>
+      q
+        ? extraFees.filter(
+            (ef) =>
+              ef.name.toLowerCase().includes(q) || targetLabel(ef, classes, students).toLowerCase().includes(q)
+          )
+        : extraFees,
+    [extraFees, q, classes, students]
   );
+
+  const totalPages = Math.max(1, Math.ceil(visible.length / PAGE_SIZE));
+  const pageRows = useMemo(() => visible.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE), [visible, page]);
 
   useEffect(() => {
     setPage(1);
-  }, [extraFees.length]);
+  }, [extraFees.length, q]);
 
   useEffect(() => {
     if (page > totalPages) setPage(totalPages);
   }, [page, totalPages]);
 
-  if (extraFees.length === 0) return null;
+  const isStudentTarget = (ef: ExtraFee) => ef.targetType === "STUDENT" && Boolean(ef.targetStudentId);
+  const appliesTo = (ef: ExtraFee) =>
+    isStudentTarget(ef) ? (
+      <button
+        type="button"
+        className="text-left text-fg underline-offset-2 hover:text-primary hover:underline"
+        title="Open student fee details"
+        onMouseEnter={() => router.prefetch(schoolAdminStudentDetailsFeesUrl(ef.targetStudentId!))}
+        onClick={() => router.push(schoolAdminStudentDetailsFeesUrl(ef.targetStudentId!))}
+      >
+        {targetLabel(ef, classes, students)}
+      </button>
+    ) : (
+      <span>{targetLabel(ef, classes, students)}</span>
+    );
+
+  const nameCell = (ef: ExtraFee) =>
+    editingId === ef.id ? (
+      <div className="flex flex-col gap-2">
+        <input
+          type="text"
+          value={editName}
+          onChange={(e) => setEditName(e.target.value)}
+          aria-label="Fee name"
+          className={`${fieldClass} h-9`}
+        />
+        <label className="flex cursor-pointer items-center gap-2 text-xs text-fg-muted">
+          <input
+            type="checkbox"
+            className="h-3.5 w-3.5 rounded border-line-strong accent-primary"
+            checked={editSplitIntoTwoInstallments}
+            onChange={(e) => setEditSplitIntoTwoInstallments(e.target.checked)}
+          />
+          Two installments (50/50)
+        </label>
+      </div>
+    ) : (
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="font-medium text-fg">{ef.name}</span>
+        {ef.splitIntoTwoInstallments ? <Badge tone="sky">2 installments</Badge> : null}
+      </div>
+    );
+
+  const amountCell = (ef: ExtraFee) =>
+    editingId === ef.id ? (
+      <input
+        type="number"
+        value={editAmount}
+        onChange={(e) => setEditAmount(e.target.value)}
+        aria-label="Amount"
+        className={`${fieldClass} h-9 w-28 text-right tabular-nums`}
+      />
+    ) : (
+      <span className="font-semibold text-fg tabular-nums">₹{ef.amount.toLocaleString("en-IN")}</span>
+    );
+
+  const actions = (ef: ExtraFee) =>
+    editingId === ef.id ? (
+      <div className="flex justify-end gap-1.5">
+        <button type="button" onClick={() => setEditingId(null)} className={btnClass("ghost", "sm")}>
+          Cancel
+        </button>
+        <button type="button" onClick={handleUpdate} className={btnClass("primary", "sm")}>
+          Save
+        </button>
+      </div>
+    ) : (
+      <div className="flex justify-end gap-0.5">
+        <button type="button" onClick={() => startEdit(ef)} className={ROW_BTN} title="Edit" aria-label={`Edit ${ef.name}`}>
+          <Pencil size={15} />
+        </button>
+        <button
+          type="button"
+          onClick={() => handleDelete(ef)}
+          className={`${ROW_BTN} hover:!bg-red-500/10 hover:!text-red-600`}
+          title="Delete"
+          aria-label={`Delete ${ef.name}`}
+        >
+          <Trash2 size={15} />
+        </button>
+      </div>
+    );
 
   return (
-    <section className="rounded-2xl border border-line bg-elev-1 p-4 sm:p-6">
-      <h3 className="text-lg font-semibold mb-4">
-        {`All Extra Fees (${extraFees.length}${
-          extraFees.length > PAGE_SIZE
-            ? ` · rows ${(page - 1) * PAGE_SIZE + 1}–${Math.min(page * PAGE_SIZE, extraFees.length)}`
-            : ""
-        })`}
-      </h3>
-      <div className="space-y-3 sm:hidden">
-        {pageRows.map((ef) => (
-          <div key={ef.id} className="rounded-xl border border-line bg-well p-4">
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                {editingId === ef.id ? (
-                  <input
-                    type="text"
-                    value={editName}
-                    onChange={(e) => setEditName(e.target.value)}
-                    className="h-9 w-full rounded-lg border px-2.5 border-line-strong bg-surface text-sm text-fg placeholder:text-fg-faint transition focus:border-primary focus:outline-none focus:ring-4 focus:ring-primary/10"
-                  />
-                ) : (
-                  <div className="break-words text-fg">
-                    {ef.name}
-                    {ef.splitIntoTwoInstallments ? (
-                      <span className="ml-1.5 text-[10px] font-semibold uppercase text-sky-700 dark:text-sky-300">2 inst.</span>
-                    ) : null}
-                  </div>
-                )}
-              </div>
-              <div className="shrink-0">
-                {editingId === ef.id ? (
-                  <input
-                    type="number"
-                    value={editAmount}
-                    onChange={(e) => setEditAmount(e.target.value)}
-                    className="h-9 w-24 rounded-lg border px-2.5 border-line-strong bg-surface text-sm text-fg placeholder:text-fg-faint transition focus:border-primary focus:outline-none focus:ring-4 focus:ring-primary/10"
-                  />
-                ) : (
-                  <span className="text-fg">₹{ef.amount.toLocaleString()}</span>
-                )}
-              </div>
-            </div>
-            <div
-              className={`mt-3 text-sm text-fg-muted ${
-                ef.targetType === "STUDENT" && ef.targetStudentId
-                  ? "cursor-pointer select-none underline-offset-2 hover:text-fg hover:underline"
-                  : ""
-              }`}
-              onMouseEnter={() => {
-                if (ef.targetType === "STUDENT" && ef.targetStudentId) {
-                  router.prefetch(schoolAdminStudentDetailsFeesUrl(ef.targetStudentId));
-                }
-              }}
-              onClick={() => {
-                if (ef.targetType === "STUDENT" && ef.targetStudentId) {
-                  router.push(schoolAdminStudentDetailsFeesUrl(ef.targetStudentId));
-                }
-              }}
-            >
-              Applies to: {targetLabel(ef, classes, students)}
-              <span className="block mt-1 text-xs text-fg-subtle">Residency: {residencyLabel(ef.residencyScope)}</span>
-            </div>
-            <div className="mt-3 flex flex-wrap gap-2">
-              {editingId === ef.id ? (
-                <>
-                  <label className="flex w-full cursor-pointer items-center gap-2 text-[11px] text-fg-muted">
-                    <input
-                      type="checkbox"
-                      className="h-3.5 w-3.5 rounded border-line-strong bg-well"
-                      checked={editSplitIntoTwoInstallments}
-                      onChange={(e) => setEditSplitIntoTwoInstallments(e.target.checked)}
-                    />
-                    Two installments (50/50) on breakdown
-                  </label>
-                  <button
-                    type="button"
-                    onClick={handleUpdate}
-                    className="rounded-lg bg-primary/20 px-3 py-1.5 text-xs text-primary hover:bg-primary/30"
-                  >
-                    Save
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setEditingId(null)}
-                    className="rounded-lg border border-line-strong px-3 py-1.5 text-xs"
-                  >
-                    Cancel
-                  </button>
-                </>
-              ) : (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => startEdit(ef)}
-                    className="rounded-lg p-2 hover:bg-elev-3"
-                    title="Edit"
-                  >
-                    <Pencil size={14} />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleDelete(ef)}
-                    className="rounded-lg p-2 text-red-700 dark:text-red-400 hover:bg-red-500/20"
-                    title="Delete"
-                  >
-                    <Trash2 size={14} />
-                  </button>
-                </>
-              )}
-            </div>
-          </div>
-        ))}
-      </div>
-      <div className="-mx-4 hidden overflow-x-auto px-4 sm:block sm:mx-0 sm:px-0">
-        <table className="min-w-[560px] w-full text-sm">
-          <thead>
-            <tr className="text-left text-fg-muted border-b border-line">
-              <th className="py-3">Name</th>
-              <th className="py-3">Amount</th>
-              <th className="py-3">Applies To</th>
-              <th className="py-3">Residency</th>
-              <th className="py-3 w-20">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
+    <Panel
+      title="Extra fees"
+      description={
+        q
+          ? `${visible.length.toLocaleString("en-IN")} of ${extraFees.length.toLocaleString("en-IN")} match`
+          : `${extraFees.length.toLocaleString("en-IN")} charged`
+      }
+      icon={ListChecks}
+      bodyClassName="p-0"
+      actions={
+        extraFees.length > 0 ? (
+          <SearchBox value={query} onChange={setQuery} placeholder="Search name, class or student" className="w-full sm:w-72" />
+        ) : undefined
+      }
+    >
+      {extraFees.length === 0 ? (
+        <EmptyState icon={ListChecks} title="No extra fees yet" description="Extra fees you charge from Add Extra Fees will be listed here." />
+      ) : visible.length === 0 ? (
+        <EmptyState icon={ListChecks} title="No matches" description="Try a different search." />
+      ) : (
+        <>
+          {/* Mobile */}
+          <ul className="divide-y divide-line-subtle sm:hidden">
             {pageRows.map((ef) => (
-              <tr key={ef.id} className="border-b border-line-subtle">
-                <td className="py-3">
-                  {editingId === ef.id ? (
-                    <div className="flex flex-col gap-2">
-                      <input
-                        type="text"
-                        value={editName}
-                        onChange={(e) => setEditName(e.target.value)}
-                        className="h-9 w-full max-w-[180px] rounded-lg border px-2.5 border-line-strong bg-surface text-sm text-fg placeholder:text-fg-faint transition focus:border-primary focus:outline-none focus:ring-4 focus:ring-primary/10"
-                      />
-                      <label className="flex cursor-pointer items-center gap-2 text-[10px] text-fg-muted">
-                        <input
-                          type="checkbox"
-                          className="h-3 w-3 rounded border-line-strong bg-well"
-                          checked={editSplitIntoTwoInstallments}
-                          onChange={(e) => setEditSplitIntoTwoInstallments(e.target.checked)}
-                        />
-                        2 installments
-                      </label>
-                    </div>
-                  ) : (
-                    <span className="text-fg">
-                      {ef.name}
-                      {ef.splitIntoTwoInstallments ? (
-                        <span className="ml-1.5 text-[10px] font-semibold uppercase text-sky-700 dark:text-sky-300">2 inst.</span>
-                      ) : null}
-                    </span>
-                  )}
-                </td>
-                <td className="py-3">
-                  {editingId === ef.id ? (
-                    <input
-                      type="number"
-                      value={editAmount}
-                      onChange={(e) => setEditAmount(e.target.value)}
-                      className="h-9 w-24 rounded-lg border px-2.5 border-line-strong bg-surface text-sm text-fg placeholder:text-fg-faint transition focus:border-primary focus:outline-none focus:ring-4 focus:ring-primary/10"
-                    />
-                  ) : (
-                    <span className="text-fg">₹{ef.amount.toLocaleString()}</span>
-                  )}
-                </td>
-                <td
-                  className={`py-3 text-fg-muted ${
-                    ef.targetType === "STUDENT" && ef.targetStudentId
-                      ? "cursor-pointer select-none underline-offset-2 hover:underline hover:text-fg"
-                      : ""
-                  }`}
-                  title={
-                    ef.targetType === "STUDENT" && ef.targetStudentId
-                      ? "Double-click to open student fee details"
-                      : undefined
-                  }
-                  onMouseEnter={() => {
-                    if (ef.targetType === "STUDENT" && ef.targetStudentId) {
-                      router.prefetch(schoolAdminStudentDetailsFeesUrl(ef.targetStudentId));
-                    }
-                  }}
-                  onDoubleClick={() => {
-                    if (ef.targetType === "STUDENT" && ef.targetStudentId) {
-                      router.push(schoolAdminStudentDetailsFeesUrl(ef.targetStudentId));
-                    }
-                  }}
-                >
-                  {targetLabel(ef, classes, students)}
-                </td>
-                <td className="py-3 text-fg-muted">{residencyLabel(ef.residencyScope)}</td>
-                <td className="py-3">
-                  {editingId === ef.id ? (
-                    <div className="flex gap-1">
-                      <button
-                        type="button"
-                        onClick={handleUpdate}
-                        className="px-2 py-1 rounded-lg bg-primary/20 text-primary text-xs hover:bg-primary/30"
-                      >
-                        Save
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setEditingId(null)}
-                        className="px-2 py-1 rounded-lg border border-line-strong text-xs"
-                      >
-                        Cancel
-                      </button>
-                    </div>
-                  ) : (
-                    <div className="flex gap-1">
-                      <button
-                        type="button"
-                        onClick={() => startEdit(ef)}
-                        className="p-1.5 rounded-lg hover:bg-elev-3"
-                        title="Edit"
-                      >
-                        <Pencil size={14} />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleDelete(ef)}
-                        className="p-1.5 rounded-lg hover:bg-red-500/20 text-red-700 dark:text-red-400"
-                        title="Delete"
-                      >
-                        <Trash2 size={14} />
-                      </button>
-                    </div>
-                  )}
-                </td>
-              </tr>
+              <li key={ef.id} className="space-y-2 px-5 py-4 text-sm">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0 flex-1">{nameCell(ef)}</div>
+                  <div className="shrink-0">{amountCell(ef)}</div>
+                </div>
+                <div className="text-xs text-fg-muted">
+                  {appliesTo(ef)} · {residencyLabel(ef.residencyScope)}
+                </div>
+                {actions(ef)}
+              </li>
             ))}
-          </tbody>
-        </table>
-      </div>
-      <div className="mt-4">
-        <InlinePagination page={page} totalPages={totalPages} onChange={setPage} />
-      </div>
-    </section>
+          </ul>
+
+          {/* Desktop */}
+          <div className="hidden overflow-x-auto sm:block">
+            <table className="w-full min-w-[640px] text-left text-sm">
+              <thead className="border-b border-line bg-well text-[11px] font-semibold uppercase tracking-wider text-fg-subtle">
+                <tr>
+                  <th className="px-5 py-2.5">Name</th>
+                  <th className="px-3 py-2.5 text-right">Amount</th>
+                  <th className="px-3 py-2.5">Applies to</th>
+                  <th className="px-3 py-2.5">Residency</th>
+                  <th className="px-5 py-2.5">
+                    <span className="sr-only">Actions</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line-subtle">
+                {pageRows.map((ef) => (
+                  <tr key={ef.id} className="align-middle transition-colors hover:bg-elev-2">
+                    <td className="px-5 py-3">{nameCell(ef)}</td>
+                    <td className="whitespace-nowrap px-3 py-3 text-right">{amountCell(ef)}</td>
+                    <td className="px-3 py-3 text-fg-muted">{appliesTo(ef)}</td>
+                    <td className="px-3 py-3 text-fg-muted">{residencyLabel(ef.residencyScope)}</td>
+                    <td className="px-5 py-3">{actions(ef)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {totalPages > 1 ? (
+            <div className="border-t border-line px-5 py-3">
+              <InlinePagination page={page} totalPages={totalPages} onChange={setPage} />
+            </div>
+          ) : null}
+        </>
+      )}
+    </Panel>
   );
 }
+
+const ROW_BTN =
+  "inline-flex h-8 w-8 items-center justify-center rounded-lg text-fg-subtle transition-colors hover:bg-elev-3 hover:text-fg";

@@ -1,55 +1,57 @@
 "use client";
 
-import { X } from "lucide-react";
-import { useState, useEffect, useCallback } from "react";
-import SelectInput from "../../common/SelectInput";
+import { useCallback, useEffect, useState } from "react";
+import { CalendarCheck, GraduationCap, Loader2, MessageCircle, Smile, X, type LucideIcon } from "lucide-react";
 import ParentTimellyLoader from "../ParentTimellyLoader";
 import { fetchTeacherList } from "@/lib/api/timetable";
 import { createAppointment } from "@/lib/api/communication";
+import { Alert, btnClass, fieldClass, fieldLabelClass } from "../../common/ui";
+import { useParentT, type MsgKey } from "@/app/_components/i18n/parent/ParentI18n";
 
-type Teacher = {
-  id: string;
-  name: string | null;
-  subject?: string | null;
-};
+type Teacher = { id: string; name: string | null; subject?: string | null };
+type Props = { onClose: () => void; onSuccess?: () => void };
 
-type Props = {
-  onClose: () => void;
-  onSuccess?: () => void;
-};
+/**
+ * `english` is what goes into the request note the teacher reads (teachers' UI is English);
+ * the parent sees the translated label.
+ */
+const TOPICS: { english: string; key: MsgKey; icon: LucideIcon }[] = [
+  { english: "Academic Performance", key: "chat.topic.academic", icon: GraduationCap },
+  { english: "Attendance", key: "chat.topic.attendance", icon: CalendarCheck },
+  { english: "Behavior", key: "chat.topic.behaviour", icon: Smile },
+  { english: "Other", key: "chat.topic.other", icon: MessageCircle },
+];
 
 export default function NewChatModal({ onClose, onSuccess }: Props) {
+  const { t } = useParentT();
   const [teachers, setTeachers] = useState<Teacher[]>([]);
   const [loadingTeachers, setLoadingTeachers] = useState(true);
-  const [teacherError, setTeacherError] = useState<string | null>(null);
+  const [teacherError, setTeacherError] = useState(false);
   const [selectedTeacherId, setSelectedTeacherId] = useState("");
-  const [topic, setTopic] = useState("Academic Performance");
+  const [topic, setTopic] = useState(TOPICS[0].english);
   const [message, setMessage] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [submitError, setSubmitError] = useState<MsgKey | null>(null);
 
   const fetchTeachers = useCallback(async () => {
     setLoadingTeachers(true);
-    setTeacherError(null);
+    setTeacherError(false);
     try {
       const { ok, data } = await fetchTeacherList();
       if (!ok) {
-        setTeacherError(data.message || "Failed to load teachers");
+        setTeacherError(true);
         setTeachers([]);
         return;
       }
       const list = Array.isArray(data.teachers) ? (data.teachers as Teacher[]) : [];
       setTeachers(list);
-      if (list.length > 0 && !selectedTeacherId) {
-        setSelectedTeacherId(list[0].id);
-      }
+      if (list.length > 0) setSelectedTeacherId((cur) => cur || list[0].id);
     } catch {
-      setTeacherError("Failed to load teachers");
+      setTeacherError(true);
       setTeachers([]);
     } finally {
       setLoadingTeachers(false);
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- load-once; selectedTeacherId is only read to keep an existing selection
   }, []);
 
   useEffect(() => {
@@ -58,122 +60,113 @@ export default function NewChatModal({ onClose, onSuccess }: Props) {
 
   const handleSubmit = async () => {
     if (!selectedTeacherId) {
-      setSubmitError("Please select a teacher");
+      setSubmitError("chat.err.teacher");
       return;
     }
     setSubmitting(true);
     setSubmitError(null);
     try {
-      const note = [topic, message].filter(Boolean).join("\n\n");
+      const note = [topic, message.trim()].filter(Boolean).join("\n\n");
       const { ok, data } = await createAppointment({ teacherId: selectedTeacherId, note: note || undefined });
       if (!ok) {
-        setSubmitError(data.message || "Request failed");
+        console.error("Chat request failed:", data?.message);
+        setSubmitError("chat.err.failed");
         return;
       }
       onSuccess?.();
       onClose();
     } catch {
-      setSubmitError("Something went wrong");
+      setSubmitError("common.loadFailed");
     } finally {
       setSubmitting(false);
     }
   };
 
   return (
-    <div className="fixed inset-0 bg-overlay flex items-center justify-center z-50 p-4">
-      <div className="w-full max-w-lg bg-elev-2 rounded-2xl border border-line shadow-card">
-
-        {/* Header */}
-        <div className="flex justify-between items-center p-6 border-b border-line">
-          <h2 className="text-lg font-semibold text-fg">
-            New Chat Request
-          </h2>
-          <button onClick={onClose} className="text-fg-muted hover:text-fg transition">
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-
-        {/* Body */}
-        <div className="p-6 space-y-6">
-
-          {/* Recipient – real teachers */}
-          <div>
-            <label className="text-xs text-fg-muted block mb-2">
-              SELECT RECIPIENT
-            </label>
-            {loadingTeachers ? (
-              <ParentTimellyLoader preset="chat" compact bare className="py-4" />
-            ) : teacherError ? (
-              <p className="text-red-700 dark:text-red-400 text-sm py-2">{teacherError}</p>
-            ) : (
-             <SelectInput
-  value={selectedTeacherId}
-  onChange={setSelectedTeacherId}
-  options={[
-    { label: "Select a teacher", value: "", disabled: false },
-    ...teachers.map((t) => ({
-      label: `${t.name ?? "Teacher"} ${t.subject ? `- ${t.subject}` : ""}`,
-      value: t.id,
-    })),
-  ]}
-  bgColor="black"
-/>
-
-            )}
-          </div>
-
-          {/* Topic */}
-          <div>
-            <label className="text-xs text-fg-muted block mb-2">
-              TOPIC
-            </label>
-            <SelectInput
-  value={topic}
-  onChange={setTopic}
-  options={[
-    { label: "Academic Performance" },
-    { label: "Attendance" },
-    { label: "Behavior" },
-  ]}
-  bgColor="black"
-/>
-
-          </div>
-
-          {/* Message */}
-          <div>
-            <label className="text-xs text-fg-muted block mb-2">
-              MESSAGE
-            </label>
-            <textarea
-              placeholder="Type your message here..."
-              value={message}
-              onChange={(e) => setMessage(e.target.value)}
-              className="w-full bg-elev-2 border border-line rounded-xl px-4 py-3 text-fg h-32 resize-none focus:border-primary/50 outline-none placeholder:text-fg-subtle"
-            />
-          </div>
-
-          {submitError && (
-            <p className="text-red-700 dark:text-red-400 text-sm">{submitError}</p>
-          )}
-        </div>
-
-        {/* Footer */}
-        <div className="flex justify-between p-6 border-t border-line">
+    <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4" role="dialog" aria-modal="true">
+      <div className="absolute inset-0 bg-overlay" onClick={() => !submitting && onClose()} aria-hidden />
+      <div className="shadow-pop relative z-10 flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-2xl border border-line bg-surface sm:max-w-lg sm:rounded-2xl">
+        <div className="flex items-center justify-between border-b border-line px-5 py-4">
+          <h2 className="text-[17px] font-semibold text-fg">{t("chat.new")}</h2>
           <button
             type="button"
             onClick={onClose}
-            className="bg-elev-2 text-fg-muted px-6 py-2 rounded-xl hover:bg-elev-3 transition"
+            aria-label={t("chrome.cancel")}
+            className="flex h-9 w-9 items-center justify-center rounded-lg text-fg-muted hover:bg-elev-2 hover:text-fg"
           >
-            Cancel
+            <X size={18} />
+          </button>
+        </div>
+
+        <div className="space-y-5 overflow-y-auto p-5">
+          <label className="block">
+            <span className={fieldLabelClass}>{t("chat.f.teacher")}</span>
+            {loadingTeachers ? (
+              <ParentTimellyLoader preset="chat" compact bare className="py-4" />
+            ) : teacherError ? (
+              <Alert tone="error">{t("common.loadFailed")}</Alert>
+            ) : (
+              <select value={selectedTeacherId} onChange={(e) => setSelectedTeacherId(e.target.value)} className={fieldClass}>
+                <option value="">{t("chat.f.chooseTeacher")}</option>
+                {teachers.map((tc) => (
+                  <option key={tc.id} value={tc.id}>
+                    {tc.name ?? t("common.teacher")}
+                    {tc.subject ? ` — ${tc.subject}` : ""}
+                  </option>
+                ))}
+              </select>
+            )}
+          </label>
+
+          <fieldset>
+            <legend className={fieldLabelClass}>{t("chat.f.topic")}</legend>
+            <div className="grid grid-cols-2 gap-2">
+              {TOPICS.map((tp) => {
+                const Icon = tp.icon;
+                const active = topic === tp.english;
+                return (
+                  <button
+                    key={tp.english}
+                    type="button"
+                    onClick={() => setTopic(tp.english)}
+                    aria-pressed={active}
+                    className={`flex items-center gap-2.5 rounded-xl border px-3 py-3 text-left text-[13px] font-semibold transition ${
+                      active ? "border-primary bg-primary/5 text-fg ring-2 ring-primary/30" : "border-line bg-surface text-fg-muted hover:bg-elev-2"
+                    }`}
+                  >
+                    <Icon size={18} className={active ? "text-primary" : "text-fg-subtle"} />
+                    {t(tp.key)}
+                  </button>
+                );
+              })}
+            </div>
+          </fieldset>
+
+          <label className="block">
+            <span className={fieldLabelClass}>{t("chat.f.message")}</span>
+            <textarea
+              placeholder={t("chat.typeMessage")}
+              value={message}
+              onChange={(e) => setMessage(e.target.value)}
+              className={`${fieldClass} h-28 resize-none py-3`}
+            />
+          </label>
+
+          {submitError && <Alert tone="error">{t(submitError)}</Alert>}
+        </div>
+
+        <div className="flex gap-3 border-t border-line px-5 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+          <button type="button" onClick={onClose} className={`${btnClass("secondary")} h-11 flex-1`}>
+            {t("chrome.cancel")}
           </button>
           <button
             type="button"
             onClick={handleSubmit}
             disabled={submitting || loadingTeachers || teachers.length === 0}
-            className="bg-primary text-on-primary font-semibold px-6 py-2 rounded-xl hover:bg-primary-hover transition disabled:opacity-50 disabled:cursor-not-allowed"
+            className={`${btnClass("primary")} h-11 flex-1`}
           >
-            {submitting ? "Sending…" : "Send Request"}
+            {submitting && <Loader2 size={16} className="animate-spin" />}
+            {submitting ? t("lv.sending") : t("lv.send")}
           </button>
         </div>
       </div>

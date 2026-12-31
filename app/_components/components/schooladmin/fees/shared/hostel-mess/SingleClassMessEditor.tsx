@@ -1,7 +1,6 @@
-import PrimaryButton from "../../../../common/PrimaryButton";
 import type { Class, ExtraFee } from "../../types";
 import { classLabel, existingMessAmountForClass } from "./hostelMessFeesUtils";
-import { fieldClass, fieldLabelClass } from "../../../../common/ui";
+import { btnClass, fieldClass, fieldLabelClass } from "../../../../common/ui";
 
 const inputClass = fieldClass;
 
@@ -48,7 +47,7 @@ export function SingleClassMessEditor({
   }
 
   return (
-    <div className="rounded-xl border border-line bg-elev-1 p-5">
+    <div className="rounded-xl border border-line bg-surface p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h5 className="text-base font-semibold text-fg">{classLabel(classRef)}</h5>
@@ -83,11 +82,9 @@ export function SingleClassMessEditor({
         </div>
       </div>
       <div className="mt-5 flex justify-end">
-        <PrimaryButton
-          title={tableSaving ? "Saving…" : changed ? "Save this class" : "Save class mess fee"}
-          loading={tableSaving}
-          onClick={onSave}
-        />
+        <button type="button" onClick={onSave} disabled={tableSaving} className={btnClass("primary")}>
+          {tableSaving ? "Saving…" : changed ? "Save this class" : "Save class mess fee"}
+        </button>
       </div>
     </div>
   );

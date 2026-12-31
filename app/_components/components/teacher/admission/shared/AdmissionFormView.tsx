@@ -162,13 +162,13 @@ export function AdmissionFormView({
         {/* Summary + actions */}
         <aside className="space-y-4 xl:sticky xl:top-4">
           <div className="overflow-hidden rounded-2xl border border-line bg-elev-1">
-            <div className="relative bg-sidebar px-5 pb-5 pt-5 text-white">
+            <div className="relative bg-sidebar px-5 pb-5 pt-5 text-sidebar-fg">
               <span aria-hidden className="absolute inset-x-0 bottom-0 h-1 bg-accent" />
-              <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-white/60">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-sidebar-muted">
                 {editId ? "Edit Admission Application" : "Admission Form"}
               </p>
               <p className="mt-2 truncate text-lg font-semibold">{form.studentName.trim() || "New applicant"}</p>
-              <p className="truncate text-xs text-white/65">
+              <p className="truncate text-xs text-sidebar-muted">
                 {[className && className !== "Unassigned" ? className : null, form.applicationNo ? `App. ${form.applicationNo}` : null]
                   .filter(Boolean)
                   .join(" · ") || "Class not selected"}

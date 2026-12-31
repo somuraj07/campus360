@@ -2,13 +2,14 @@
 
 import { useEffect, useState } from "react";
 import { Receipt, ShieldCheck, Clock, CreditCard } from "lucide-react";
-import PageHeader from "../../common/PageHeader";
+import { DiaryHeader, DiaryPage, Sheet, Stamp } from "../kit/diary";
 import ParentTimellyLoader from "../ParentTimellyLoader";
 import PayButton from "../../common/PayButton";
 import {
   fetchParentSubscriptionHistory,
   fetchParentSubscriptionStatus,
 } from "@/lib/api/parentSubscription";
+import { useParentT } from "@/app/_components/i18n/parent/ParentI18n";
 
 type StatusResponse = {
   status: "ACTIVE" | "EXPIRED";
@@ -30,6 +31,7 @@ type HistoryItem = {
 };
 
 export default function ParentSubscriptionTab() {
+  const { t, locale } = useParentT();
   const [loading, setLoading] = useState(true);
   const [status, setStatus] = useState<StatusResponse | null>(null);
   const [history, setHistory] = useState<HistoryItem[]>([]);
@@ -47,11 +49,11 @@ export default function ParentSubscriptionTab() {
         ]);
         if (!cancelled) {
           if (statusResult.ok) setStatus(statusResult.data as StatusResponse);
-          else setError(statusResult.data.message || "Failed to load subscription status");
+          else setError("status");
           if (historyResult.ok) setHistory(historyResult.data.payments ?? []);
         }
       } catch {
-        if (!cancelled) setError("Something went wrong while loading subscription data");
+        if (!cancelled) setError("load");
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -74,10 +76,9 @@ export default function ParentSubscriptionTab() {
       <div className="max-w-3xl mx-auto mt-6">
         <div className="rounded-2xl border border-red-500/30 bg-red-500/10 p-6 text-center">
           <ShieldCheck className="w-8 h-8 text-red-700 dark:text-red-300 mx-auto mb-2" />
-          <h2 className="text-lg font-semibold text-fg mb-1">School access deactivated</h2>
+          <h2 className="text-lg font-semibold text-fg mb-1">{t("sub.deactivated.title")}</h2>
           <p className="text-sm text-red-800 dark:text-red-100">
-            {status.message ??
-              "Your school's RS Solutions access is deactivated. Please contact your school or RS Solutions support for help."}
+            {status.message ?? t("sub.deactivated.body")}
           </p>
         </div>
       </div>
@@ -92,56 +93,54 @@ export default function ParentSubscriptionTab() {
     !status.isTrial;
 
   return (
-    <div className="max-w-5xl mx-auto space-y-6">
-      <PageHeader
-        eyebrow="Account"
-        title="Subscription"
-        subtitle="Manage your RS Solutions parent subscription"
-        compact
-      />
+    <DiaryPage>
+      <DiaryHeader eyebrow={t("set.eyebrow")} title={t("nav.subscription")} description={t("sub.subtitle")} />
 
       {error && (
         <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-800 dark:text-red-200">
-          {error}
+          {error === "status" ? t("sub.err.status") : t("common.loadFailed")}
         </div>
       )}
 
       {status && (
-        <section className="rounded-2xl border border-line bg-elev-1 p-4 sm:p-6 flex flex-col md:flex-row gap-4 md:gap-6 items-start md:items-center">
-          <div className="flex-1 space-y-1">
-            <h2 className="text-base sm:text-lg font-semibold text-fg flex items-center gap-2">
-              <ShieldCheck className="w-5 h-5 text-primary" />
-              Subscription status
+        <section className="flex flex-col items-start gap-4 rounded-2xl border border-line bg-elev-1 p-5 sm:p-8 md:flex-row md:items-center md:gap-8">
+          <div className="flex-1 space-y-2">
+            <h2 className="flex flex-wrap items-center gap-x-4 gap-y-2 font-display text-[22px] font-medium leading-tight tracking-tight text-fg">
+              {t("sub.status")}
+              {isActive && status.billingMode !== "SCHOOL_PAID" && !status.isTrial && <Stamp tone="green">{t("chat.st.active")}</Stamp>}
             </h2>
             <p className="text-sm text-fg-muted">
               {status.billingMode === "SCHOOL_PAID"
-                ? "Your school has a central RS Solutions subscription. You don't need to pay separately."
+                ? t("sub.schoolPaid")
                 : isActive
                 ? status.isTrial
-                  ? "Your free trial is active."
-                  : "Your parent subscription is active."
-                : "Your parent subscription is not active."}
+                  ? t("sub.trialActive")
+                  : t("sub.active")
+                : t("sub.inactive")}
             </p>
             {status.billingMode === "PARENT_SUBSCRIPTION" && (
               <>
                 <p className="text-sm text-fg mt-1">
-                  <span className="text-fg-muted">Plan amount:&nbsp;</span>
+                  <span className="text-fg-muted">{t("sub.planAmount")}&nbsp;</span>
                   <span className="font-semibold">
                     ₹{(status.amount || 0).toLocaleString("en-IN")}
-                    <span className="text-xs text-fg-muted">&nbsp;/ year</span>
+                    <span className="text-xs text-fg-muted">&nbsp;{t("sub.perYear")}</span>
                   </span>
                 </p>
                 {typeof status.trialDays === "number" && status.trialDays > 0 && (
                   <p className="text-xs text-fg-muted mt-1">
-                    Free trial: <span className="font-semibold text-fg">{status.trialDays} day{status.trialDays > 1 ? "s" : ""}</span>
+                    {t("sub.freeTrial")}{" "}
+                    <span className="font-semibold text-fg">
+                      {t(status.trialDays > 1 ? "common.daysCount" : "common.dayCount", { n: status.trialDays })}
+                    </span>
                   </p>
                 )}
                 {status.remainingDays != null && status.remainingDays > 0 && (
                   <p className="text-xs text-fg-muted flex items-center gap-1 mt-1">
                     <Clock className="w-3.5 h-3.5 text-primary" />
-                    {status.isTrial ? "Trial ends in" : "Expires in"}{" "}
+                    {status.isTrial ? t("sub.trialEndsIn") : t("sub.expiresIn")}{" "}
                     <span className="font-semibold text-fg">
-                      {status.remainingDays} day{status.remainingDays > 1 ? "s" : ""}
+                      {t(status.remainingDays > 1 ? "common.daysCount" : "common.dayCount", { n: status.remainingDays })}
                     </span>
                   </p>
                 )}
@@ -161,46 +160,39 @@ export default function ParentSubscriptionTab() {
               />
               <p className="mt-2 text-[11px] text-fg-subtle flex items-center gap-1">
                 <CreditCard className="w-3 h-3" />
-                Secure payment via RS Solutions partner payment gateway.
+                {t("sub.securePayment")}
               </p>
             </div>
           )}
         </section>
       )}
 
-      <section className="rounded-2xl border border-line bg-elev-1 p-4 sm:p-6">
-        <div className="flex items-center justify-between mb-4">
-          <h2 className="text-sm sm:text-base font-semibold text-fg flex items-center gap-2">
-            <Receipt className="w-5 h-5 text-primary" />
-            Subscription invoices
-          </h2>
-        </div>
+      <Sheet title={t("sub.invoices")} icon={Receipt}>
         {history.length === 0 ? (
           <p className="text-sm text-fg-subtle py-4">
-            No subscription payments found. Once you complete a payment, your invoices will appear
-            here.
+            {t("sub.noInvoices")}
           </p>
         ) : (
           <div className="overflow-x-auto">
             <table className="min-w-full text-sm">
               <thead>
-                <tr className="text-xs text-fg-muted border-b border-line">
-                  <th className="py-2 pr-4 text-left">Date</th>
-                  <th className="py-2 pr-4 text-left">Amount</th>
-                  <th className="py-2 pr-4 text-left">Order ID</th>
-                  <th className="py-2 pr-4 text-left">Invoice</th>
+                <tr className="border-b border-line text-xs font-medium text-fg-subtle">
+                  <th className="py-2 pr-4 text-left">{t("sub.col.date")}</th>
+                  <th className="py-2 pr-4 text-left">{t("sub.col.amount")}</th>
+                  <th className="py-2 pr-4 text-left">{t("sub.col.orderId")}</th>
+                  <th className="py-2 pr-4 text-left">{t("sub.col.invoice")}</th>
                 </tr>
               </thead>
               <tbody>
                 {history.map((p) => (
                   <tr key={p.id} className="border-b border-line-subtle last:border-0">
                     <td className="py-2 pr-4 text-fg">
-                      {new Date(p.createdAt).toLocaleString("en-IN")}
+                      {new Date(p.createdAt).toLocaleString(locale)}
                     </td>
                     <td className="py-2 pr-4 text-fg">
                       ₹{p.amount.toLocaleString("en-IN")}
                     </td>
-                    <td className="py-2 pr-4 text-fg-muted text-xs">
+                    <td className="py-2 pr-4 font-mono text-xs text-fg-muted">
                       {p.transactionId ?? "-"}
                     </td>
                     <td className="py-2 pr-4">
@@ -211,7 +203,7 @@ export default function ParentSubscriptionTab() {
                         className="inline-flex items-center gap-1 text-xs text-primary hover:text-primary"
                       >
                         <Receipt className="w-3.5 h-3.5" />
-                        Download
+                        {t("sub.download")}
                       </a>
                     </td>
                   </tr>
@@ -220,8 +212,8 @@ export default function ParentSubscriptionTab() {
             </table>
           </div>
         )}
-      </section>
-    </div>
+      </Sheet>
+    </DiaryPage>
   );
 }
 

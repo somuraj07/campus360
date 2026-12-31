@@ -122,7 +122,12 @@ export function useSchoolsState() {
     }
   };
 
+  /** Patch one school in the list after an inline edit (e.g. brand colours) without refetching. */
+  const patchSchool = (id: string, patch: Partial<SchoolRow>) =>
+    setSchools((prev) => prev.map((row) => (row.id === id ? { ...row, ...patch } : row)));
+
   return {
+    patchSchool,
     schools,
     loading,
     error,

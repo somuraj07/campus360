@@ -1,45 +1,34 @@
+import type { UpiPay } from "codemode-upi-pay";
 import prisma from "@/lib/db";
 import { runInTenantScope, tenantDb } from "@/lib/db/tenantContext";
-import { invalidateFeeListServerCaches } from "@/lib/fees/feeListServerCache";
 import { recordPaymentAudit, type PaymentAuditActor } from "@/lib/fees/paymentAudit";
 import { logger } from "@/lib/logger";
-import { ensureReceiptNo } from "@/lib/fees/receiptNumber";
+import { getPlatformUpi, getSchoolUpi, platformUpiProblem } from "@/lib/payments/upi/client";
+import { isPlatformPurpose, settleOnlinePayment } from "@/lib/payments/settleOnlinePayment";
 
 /**
- * Reconciles Payments stuck in PENDING (browser closed before /verify, webhook lost)
- * by asking the gateway for the real order status.
+ * Reconciles online (UPI) Payments still PENDING — the parent paid and closed the tab before the
+ * checkout saw the confirmation — by reading each account's bank-alert inbox and settling what
+ * has arrived. Also gives up on QR codes that expired unpaid.
  *
- * Deliberately on the owner connection (`@/lib/db`) for the discovery query: it scans
- * every school in one pass, so there is no single tenant to scope to. Every write runs
- * inside `runInTenantScope(payment.student.schoolId)`. Callers must authenticate first
- * (see the CRON_SECRET check in app/api/cron/reconcile-payments/route.ts).
+ * Deliberately on the owner connection (`@/lib/db`) for the discovery query: it scans every
+ * school in one pass, so there is no single tenant to scope to. Every write runs inside
+ * `runInTenantScope(payment.student.schoolId)`. Callers must authenticate first (see the
+ * CRON_SECRET check in app/api/cron/reconcile-payments/route.ts).
  *
- * Double-credit safety: the PENDING -> SUCCESS flip is a conditional `updateMany`
- * (`where status = PENDING`); only the caller whose update affects 1 row credits the
- * fee, so a concurrent /verify or webhook can never credit the same payment twice.
+ * Double-credit safety lives in settleOnlinePayment (conditional PENDING -> SUCCESS flip).
  */
 
 /** Shown as the actor on history rows written by this job. */
 const RECONCILE_ACTOR: PaymentAuditActor = { userId: null, name: "Payment reconcile job", role: "SYSTEM" };
 
-const MIN_AGE_MS = 15 * 60 * 1000; // give the normal verify/webhook path time first
 const MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000; // older than this needs a human
-const BATCH_SIZE = 50;
-const GATEWAY_TIMEOUT_MS = 10_000;
-
-const hyperpgBaseUrl = process.env.HYPERPG_BASE_URL || "https://sandbox.hyperpg.in";
-
-// Same terminal-failure set as app/api/payment/webhook/route.ts.
-const FAILED_STATUSES = new Set([
-  "AUTHENTICATION_FAILED",
-  "AUTHORIZATION_FAILED",
-  "JUSPAY_DECLINED",
-  "CAPTURE_FAILED",
-  "VOID_FAILED",
-  "NOT_FOUND",
-  "FAILURE",
-  "FAILED",
-]);
+const MAX_PER_RUN = 1000;
+// Stop starting new payments after this long: the cron routes are cut off at 60 seconds.
+const TIME_BUDGET_MS = 40_000;
+// A QR that expired this long ago can no longer be matched by a late alert or a UTR claim
+// (the library's 48-hour claim window), so the payment is closed as FAILED.
+const GIVE_UP_AFTER_EXPIRY_MS = 48 * 60 * 60 * 1000;
 
 export type ReconcileResult = {
   checked: number;
@@ -50,200 +39,108 @@ export type ReconcileResult = {
   staleNeedingReview: number;
 };
 
-type Creds = { merchantId: string; apiKey: string } | null;
-
-function buildAuthHeaders({ merchantId, apiKey }: { merchantId: string; apiKey: string }) {
-  const style = process.env.HYPERPG_AUTH_STYLE || "api_key";
-  const key = apiKey.replace(/^["']|["']$/g, "").trim();
-  const auth =
-    style === "merchant_key"
-      ? Buffer.from(`${merchantId}:${key}`).toString("base64")
-      : Buffer.from(`${key}:`, "utf8").toString("base64");
-  return {
-    "Content-Type": "application/x-www-form-urlencoded",
-    Authorization: `Basic ${auth}`,
-    "x-merchantid": merchantId.trim(),
-  };
-}
-
-async function resolveCreds(schoolId: string, cache: Map<string, Creds>): Promise<Creds> {
-  if (cache.has(schoolId)) return cache.get(schoolId)!;
-  const settings = await prisma.schoolSettings.findUnique({
-    where: { schoolId },
-    select: { hyperpgMerchantId: true, hyperpgApiKey: true },
-  });
-  const merchantId =
-    settings?.hyperpgMerchantId?.trim() || process.env.HYPERPG_MERCHANT_ID?.trim();
-  const apiKey = settings?.hyperpgApiKey?.trim() || process.env.HYPERPG_API_KEY?.trim();
-  const creds = merchantId && apiKey ? { merchantId, apiKey } : null;
-  cache.set(schoolId, creds);
-  return creds;
-}
-
 export async function reconcilePendingPayments(now = new Date()): Promise<ReconcileResult> {
-  const result: ReconcileResult = {
-    checked: 0,
-    succeeded: 0,
-    failed: 0,
-    stillPending: 0,
-    errors: 0,
-    staleNeedingReview: 0,
-  };
+  const result: ReconcileResult = { checked: 0, succeeded: 0, failed: 0, stillPending: 0, errors: 0, staleNeedingReview: 0 };
 
-  const where = {
-    status: "PENDING",
-    gateway: "HYPERPG",
-    purpose: { in: ["FEES", "EVENT"] },
-    transactionId: { not: null },
-  };
+  const where = { status: "PENDING", gateway: "UPI_ONLINE", upiPaymentId: { not: null } };
 
   result.staleNeedingReview = await prisma.payment.count({
     where: { ...where, createdAt: { lt: new Date(now.getTime() - MAX_AGE_MS) } },
   });
 
   const pending = await prisma.payment.findMany({
-    where: {
-      ...where,
-      createdAt: {
-        lt: new Date(now.getTime() - MIN_AGE_MS),
-        gte: new Date(now.getTime() - MAX_AGE_MS),
-      },
-    },
-    orderBy: { createdAt: "asc" },
-    take: BATCH_SIZE,
+    where: { ...where, createdAt: { gte: new Date(now.getTime() - MAX_AGE_MS) } },
+    // Newest first: abandoned QR codes stay PENDING for 48 hours, and must not hold up a payment made just now.
+    orderBy: { createdAt: "desc" },
+    take: MAX_PER_RUN,
     select: {
       id: true,
       studentId: true,
-      amount: true,
-      transactionId: true,
+      purpose: true,
+      upiPaymentId: true,
       eventRegistrationId: true,
       student: { select: { schoolId: true } },
     },
   });
 
-  const credsCache = new Map<string, Creds>();
+  // One client, and one inbox read, per account (a school's own, or the platform's).
+  const clients = new Map<string, UpiPay | null>();
+  const clientFor = async (schoolId: string, purpose: string): Promise<UpiPay | null> => {
+    const key = isPlatformPurpose(purpose) ? "platform" : schoolId;
+    if (clients.has(key)) return clients.get(key)!;
+    let upi: UpiPay | null = null;
+    if (key === "platform") {
+      upi = platformUpiProblem() ? null : getPlatformUpi();
+    } else {
+      const school = await getSchoolUpi(schoolId);
+      upi = school.ok ? school.upi : null;
+    }
+    if (upi) {
+      const sync = await upi.sync().catch(() => null);
+      if (sync?.error) logger.warn(`[reconcile] inbox read failed for ${key}: ${sync.error}`);
+    } else {
+      logger.warn(`[reconcile] no UPI account configured for ${key}`);
+    }
+    clients.set(key, upi);
+    return upi;
+  };
 
+  const startedAt = Date.now();
   for (const p of pending) {
+    if (Date.now() - startedAt > TIME_BUDGET_MS) {
+      logger.warn(`[reconcile] out of time after ${result.checked} of ${pending.length} payments; the next run continues`);
+      break;
+    }
     result.checked += 1;
     const schoolId = p.student.schoolId;
     try {
-      const creds = await resolveCreds(schoolId, credsCache);
-      if (!creds) {
+      const upi = await clientFor(schoolId, p.purpose);
+      if (!upi) {
         result.errors += 1;
-        logger.warn(`[reconcile] no gateway credentials for school ${schoolId}`);
+        continue;
+      }
+      const upiPayment = await upi.getPayment(p.upiPaymentId!, { sync: false });
+      if (!upiPayment) {
+        // Created against an account the school has since replaced: nothing left to check it with.
+        result.errors += 1;
         continue;
       }
 
-      const res = await fetch(
-        `${hyperpgBaseUrl}/orders/${encodeURIComponent(p.transactionId!)}`,
-        {
-          method: "GET",
-          headers: buildAuthHeaders(creds),
-          signal: AbortSignal.timeout(GATEWAY_TIMEOUT_MS),
+      if (upiPayment.status === "paid" || upiPayment.status === "underpaid") {
+        const outcome = await settleOnlinePayment(upiPayment, RECONCILE_ACTOR);
+        if (outcome === "SUCCESS") {
+          result.succeeded += 1;
+          logger.info(`[reconcile] payment ${p.id} recovered as SUCCESS`);
+        } else if (outcome === "UNDERPAID") {
+          result.failed += 1;
         }
-      );
-      if (!res.ok) {
-        // 404 means the gateway never saw the order; treat as NOT_FOUND (failed).
-        if (res.status !== 404) {
-          result.errors += 1;
-          logger.warn(`[reconcile] gateway ${res.status} for payment ${p.id}`);
-          continue;
-        }
+        continue;
       }
-      const order = res.ok ? await res.json() : { status: "NOT_FOUND" };
-      const gwStatus = String(order.status || "").toUpperCase();
 
-      if (gwStatus === "CHARGED") {
-        const orderAmount = Number(order.amount);
-        if (orderAmount > 0 && Math.abs(orderAmount - p.amount) > 0.01) {
-          result.errors += 1;
-          logger.error(
-            `[reconcile] amount mismatch for payment ${p.id}: gateway ${orderAmount} vs db ${p.amount}`
-          );
-          continue;
-        }
-        const credited = await runInTenantScope(schoolId, () =>
+      const expiredFor = now.getTime() - Date.parse(upiPayment.expiresAt);
+      if (upiPayment.status === "expired" && expiredFor > GIVE_UP_AFTER_EXPIRY_MS) {
+        const failed = await runInTenantScope(schoolId, () =>
           tenantDb.$transaction(async (tx) => {
-            const flipped = await tx.payment.updateMany({
-              where: { id: p.id, status: "PENDING" },
-              data: {
-                status: "SUCCESS",
-                hyperpgOrderId: order.id ?? undefined,
-                hyperpgTxnId: order.txn_id ?? undefined,
-                hyperpgStatus: gwStatus,
-                hyperpgStatusId: typeof order.status_id === "number" ? order.status_id : undefined,
-                hyperpgLastUpdatedAt: new Date(),
-              },
-            });
-            if (flipped.count !== 1) return false; // verify/webhook got there first
-            await ensureReceiptNo(tx, schoolId, p.id);
-
+            const flipped = await tx.payment.updateMany({ where: { id: p.id, status: "PENDING" }, data: { status: "FAILED" } });
+            if (flipped.count !== 1) return false;
             await recordPaymentAudit(tx, {
               schoolId,
               paymentId: p.id,
               studentId: p.studentId,
               action: "STATUS",
               actor: RECONCILE_ACTOR,
-              summary: `Status PENDING -> SUCCESS (recovered by polling the gateway: ${gwStatus})`,
+              summary: "Status PENDING -> FAILED (the UPI QR expired and no payment arrived)",
               before: { status: "PENDING" },
-              after: { status: "SUCCESS", gatewayStatus: gwStatus },
+              after: { status: "FAILED" },
             });
-
             if (p.eventRegistrationId) {
-              await tx.eventRegistration.update({
-                where: { id: p.eventRegistrationId },
-                data: { paymentStatus: "PAID", paymentId: p.id },
-              });
-            } else {
-              const fee = await tx.studentFee.findUnique({
-                where: { studentId: p.studentId },
-                select: { amountPaid: true, finalFee: true },
-              });
-              if (fee) {
-                const newPaid = fee.amountPaid + p.amount;
-                await tx.studentFee.update({
-                  where: { studentId: p.studentId },
-                  data: {
-                    amountPaid: newPaid,
-                    remainingFee: Math.max(fee.finalFee - newPaid, 0),
-                  },
-                });
-              }
-            }
-            return true;
-          })
-        );
-        if (credited) {
-          result.succeeded += 1;
-          invalidateFeeListServerCaches(schoolId);
-          logger.info(`[reconcile] payment ${p.id} recovered as SUCCESS`);
-        }
-      } else if (FAILED_STATUSES.has(gwStatus)) {
-        const failed = await runInTenantScope(schoolId, () =>
-          tenantDb.$transaction(async (tx) => {
-            const flipped = await tx.payment.updateMany({
-              where: { id: p.id, status: "PENDING" },
-              data: { status: "FAILED", hyperpgStatus: gwStatus, hyperpgLastUpdatedAt: new Date() },
-            });
-            if (flipped.count === 1) {
-              await recordPaymentAudit(tx, {
-                schoolId,
-                paymentId: p.id,
-                studentId: p.studentId,
-                action: "STATUS",
-                actor: RECONCILE_ACTOR,
-                summary: `Status PENDING -> FAILED (gateway: ${gwStatus})`,
-                before: { status: "PENDING" },
-                after: { status: "FAILED", gatewayStatus: gwStatus },
-              });
-            }
-            if (flipped.count === 1 && p.eventRegistrationId) {
-              await tx.eventRegistration.update({
-                where: { id: p.eventRegistrationId },
+              // Another checkout for the same registration may already have paid for it.
+              await tx.eventRegistration.updateMany({
+                where: { id: p.eventRegistrationId, paymentStatus: { not: "PAID" } },
                 data: { paymentStatus: "FAILED" },
               });
             }
-            return flipped.count === 1;
+            return true;
           })
         );
         if (failed) result.failed += 1;
@@ -257,9 +154,7 @@ export async function reconcilePendingPayments(now = new Date()): Promise<Reconc
   }
 
   if (result.staleNeedingReview > 0) {
-    logger.warn(
-      `[reconcile] ${result.staleNeedingReview} PENDING payment(s) older than 7 days need manual review`
-    );
+    logger.warn(`[reconcile] ${result.staleNeedingReview} PENDING payment(s) older than 7 days need manual review`);
   }
   return result;
 }

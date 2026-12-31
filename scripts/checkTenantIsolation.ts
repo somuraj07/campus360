@@ -50,6 +50,7 @@ const ALLOWLIST = new Set<string>([
   "app/api/superadmin/schools/[id]/active/route.ts",
   "app/api/superadmin/schools/[id]/subscription/route.ts",
   "app/api/superadmin/schools/[id]/fees-backup/route.ts",
+  "app/api/superadmin/trials/[id]/route.ts", // trial requests/keys are platform data (no school yet); SUPERADMIN only
   "app/api/superadmin/backup-schedule/route.ts",
   "app/api/superadmin/backup/email/route.ts",
   "app/api/user/[id]/route.ts", // superadmin can act on any user; school-scoped roles pass their own schoolId check elsewhere

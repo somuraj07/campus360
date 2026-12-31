@@ -14,12 +14,11 @@ const makeCert = (overrides = {}) => ({
 describe("ApprovedCertificates", () => {
   it("shows a message when there are no certificates", () => {
     render(<ApprovedCertificates certificates={[]} />);
-    expect(screen.getByText(/No certificates issued yet/i)).toBeInTheDocument();
+    expect(screen.getByText(/No certificates yet/i)).toBeInTheDocument();
   });
 
   it("renders download link when url present", () => {
     render(<ApprovedCertificates certificates={[makeCert()]} />);
-    // overlay button may be hidden; check small icon always-visible link
     const link = screen.getByLabelText(/download certificate/i);
     expect(link).toBeInTheDocument();
     expect(link).toHaveAttribute("href", "https://example.com/cert.pdf");
@@ -30,7 +29,6 @@ describe("ApprovedCertificates", () => {
     render(<ApprovedCertificates certificates={[makeCert({ certificateUrl: null })]} />);
     // small download icon should not be present
     expect(screen.queryByLabelText(/download certificate/i)).not.toBeInTheDocument();
-    // the card should show No PDF Available text in overlay; we can open overlay by simulating hover but simpler: assert that button exists in DOM
-    expect(screen.getByText(/No PDF Available/i)).toBeInTheDocument();
+    expect(screen.getByText(/PDF not available yet/i)).toBeInTheDocument();
   });
 });

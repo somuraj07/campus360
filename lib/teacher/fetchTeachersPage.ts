@@ -28,7 +28,6 @@ export {
 };
 export type { TeacherApiRow };
 
-const DEFAULT_AVATAR = "https://randomuser.me/api/portraits/lego/1.jpg";
 
 const listInflight = new Map<string, Promise<TeacherApiRow[]>>();
 const attendanceInflight = new Map<string, Promise<TeacherAttendanceEntry[]>>();
@@ -39,7 +38,8 @@ export function mapApiTeachersToRows(teachers: TeacherApiRow[]): TeacherRow[] {
     id: t.id,
     teacherId: t.teacherId || t.id.slice(0, 6).toUpperCase(),
     name: t.name || "Teacher",
-    avatar: t.photoUrl || DEFAULT_AVATAR,
+    // Empty when there is no photo — the UI shows initials. (A placeholder URL here used to get saved back as the photo on edit.)
+    avatar: t.photoUrl || "",
     subject: t.subject || "-",
     attendance: 0,
     phone: t.mobile || "-",

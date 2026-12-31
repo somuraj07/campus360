@@ -1,6 +1,8 @@
 type BrandLogoProps = {
   /** true = light wordmark for dark/navy backgrounds (sidebar); false = theme text colour. */
   isbrandLogoWhite?: boolean;
+  /** "sidebar" = follow the sidebar text colour (works on light and dark school sidebars). */
+  tone?: "sidebar";
   size?: "navbar" | "auth";
 };
 
@@ -30,7 +32,7 @@ export function RsMark({ className = "h-9 w-9" }: { className?: string }) {
  * RS Solutions brand lockup: gold RS monogram + wordmark.
  * Drawn inline so it stays crisp at any size and follows the theme.
  */
-export default function BrandLogo({ isbrandLogoWhite = true, size = "navbar" }: BrandLogoProps) {
+export default function BrandLogo({ isbrandLogoWhite = true, tone, size = "navbar" }: BrandLogoProps) {
   const big = size === "auth";
   return (
     <span className="inline-flex select-none items-center gap-2.5" aria-label="RS Solutions">
@@ -38,14 +40,14 @@ export default function BrandLogo({ isbrandLogoWhite = true, size = "navbar" }: 
       <span className="flex items-baseline gap-1.5 leading-none">
         <span
           className={`font-extrabold tracking-tight ${big ? "text-3xl" : "text-xl"} ${
-            isbrandLogoWhite ? "text-white" : "text-fg"
+            tone === "sidebar" ? "text-sidebar-fg" : isbrandLogoWhite ? "text-white" : "text-fg"
           }`}
         >
           RS
         </span>
         <span
           className={`font-medium tracking-tight ${big ? "text-3xl" : "text-xl"} ${
-            isbrandLogoWhite ? "text-white/80" : "text-fg-muted"
+            tone === "sidebar" ? "text-sidebar-muted" : isbrandLogoWhite ? "text-white/80" : "text-fg-muted"
           }`}
         >
           Solutions

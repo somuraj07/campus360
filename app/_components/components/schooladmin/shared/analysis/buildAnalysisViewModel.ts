@@ -3,7 +3,7 @@ import type {
   AnalysisResponse,
   GenderViewMode,
 } from "./types";
-import { buildAnalysisStatsAndCharts } from "./analysisStatsAndCharts";
+import { buildAnalysisOverview } from "./analysisStatsAndCharts";
 import { buildAnalysisEnrollmentFeeRows } from "./analysisEnrollmentFeeRows";
 import { buildAnalysisExports } from "./analysisExports";
 
@@ -44,8 +44,7 @@ export function buildAnalysisViewModel({
   const availableYears =
     data.availableYears && data.availableYears.length > 0 ? data.availableYears : [selectedYear];
 
-  const { stats, axisStyle, feesData, enrollmentData, attendanceData, subjectData, topTeachers } =
-    buildAnalysisStatsAndCharts(data);
+  const overview = buildAnalysisOverview(data, selectedYear);
 
   const {
     admissionComparisonRows,
@@ -87,13 +86,7 @@ export function buildAnalysisViewModel({
   return {
     selectedYear,
     availableYears,
-    stats,
-    axisStyle,
-    feesData,
-    enrollmentData,
-    attendanceData,
-    subjectData,
-    topTeachers,
+    overview,
     admissionComparisonRows,
     admissionComparisonTotals,
     formatInr,

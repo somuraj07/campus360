@@ -3,6 +3,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Cake } from "lucide-react";
 import type { BirthdayStudent, BirthdayStudentLimited } from "@/lib/school/birthdaysToday";
+import { useParentT } from "@/app/_components/i18n/parent/ParentI18n";
 
 type Payload = { date: string; count: number; students: Array<BirthdayStudentLimited & Partial<BirthdayStudent>> };
 
@@ -15,6 +16,8 @@ type Props = {
 
 /** Students whose birthday is today, in the signed-in user's school. Parents and students only get name and class. */
 export function BirthdayCard({ schoolId, action }: Props) {
+  // English everywhere except inside the parent portal's language provider.
+  const { t } = useParentT();
   const [data, setData] = useState<Payload | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -45,8 +48,8 @@ export function BirthdayCard({ schoolId, action }: Props) {
     <div className="h-full rounded-2xl border border-line bg-elev-1 p-5 sm:p-6">
       <div className="flex justify-between items-start gap-4 mb-4 sm:mb-6">
         <div>
-          <h3 className="text-[15px] font-semibold text-fg">Today&apos;s Birthdays</h3>
-          <p className="text-fg-muted text-sm mt-0.5">Students celebrating today</p>
+          <h3 className="text-[15px] font-semibold text-fg">{t("bday.title")}</h3>
+          <p className="text-fg-muted text-sm mt-0.5">{t("bday.desc")}</p>
         </div>
         <div className="flex items-center gap-3 flex-shrink-0">
           {action}
@@ -59,14 +62,14 @@ export function BirthdayCard({ schoolId, action }: Props) {
       </div>
 
       {error ? (
-        <p className="text-sm text-red-700 dark:text-red-300">{error}</p>
+        <p className="text-sm text-red-700 dark:text-red-300">{t("common.loadFailed")}</p>
       ) : !data ? (
-        <div className="space-y-3 animate-pulse" aria-label="Loading birthdays">
+        <div className="space-y-3 animate-pulse" aria-label={t("bday.title")}>
           <div className="h-10 rounded-xl bg-elev-1" />
           <div className="h-10 rounded-xl bg-elev-1" />
         </div>
       ) : data.students.length === 0 ? (
-        <p className="text-sm text-fg-subtle">No student birthdays today.</p>
+        <p className="text-sm text-fg-subtle">{t("bday.none")}</p>
       ) : (
         <div className="max-h-72 overflow-y-auto space-y-0">
           {data.students.map((s) => (
@@ -87,7 +90,7 @@ export function BirthdayCard({ schoolId, action }: Props) {
               </div>
               {typeof s.turning === "number" && s.turning > 0 && (
                 <span className="text-[10px] font-bold px-2.5 py-1 rounded-lg bg-elev-2 text-fg-muted flex-shrink-0">
-                  Turns {s.turning}
+                  {t("bday.turns", { n: s.turning })}
                 </span>
               )}
             </div>

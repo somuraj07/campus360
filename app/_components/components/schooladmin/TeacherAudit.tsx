@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { TeacherRow, AuditRecord } from "./teacheraudit/types";
 import TeacherAuditHeader from "./teacheraudit/TeacherAuditHeader";
-import { SaPage, Panel, EmptyState } from "../common/ui";
+import { SaPage, Panel, EmptyState, KpiCard, KpiGrid } from "../common/ui";
+import { AlertTriangle, ClipboardCheck, FileText, Gauge, Users } from "lucide-react";
 import TeacherAuditCard from "./teacheraudit/TeacherAuditCard";
 
 import TimellyLoader from "../common/TimellyLoader";
@@ -180,6 +181,12 @@ export default function TeacherAuditTab() {
 
 
 
+  const totalRecords = teachers.reduce((sum, teacher) => sum + teacher.recordCount, 0);
+  const avgScore = teachers.length
+    ? Math.round(teachers.reduce((sum, t) => sum + Math.max(0, Math.min(100, t.performanceScore)), 0) / teachers.length)
+    : 0;
+  const lowCount = teachers.filter((t) => t.performanceScore < 50).length;
+
   return (
     <SaPage>
       <TeacherAuditHeader
@@ -195,53 +202,71 @@ export default function TeacherAuditTab() {
             return next.sort((a, b) => parseInt(b.value.slice(0, 4), 10) - parseInt(a.value.slice(0, 4), 10));
           })
         }
-        recordCount={teachers.reduce((sum, teacher) => sum + teacher.recordCount, 0)}
+        recordCount={totalRecords}
         onSearchSubmit={() => { }}
         placeholder="Search teacher..."
       />
 
-          {loading && teachers.length === 0 ? (
-            <TimellyLoader
-              title="Loading teacher audit"
-              steps={["Teachers", "Scores", "Audit history"]}
-            />
+      <KpiGrid>
+        <KpiCard label="Teachers" value={teachers.length} icon={Users} hint={q ? "Matching search" : "On staff"} />
+        <KpiCard label="Records" value={totalRecords} icon={FileText} tone="sky" hint={`In ${academicYear}`} />
+        <KpiCard
+          label="Average score"
+          value={teachers.length ? avgScore : "—"}
+          icon={Gauge}
+          tone="green"
+          hint="Out of 100"
+        />
+        <KpiCard
+          label="Needs attention"
+          value={lowCount}
+          icon={AlertTriangle}
+          tone={lowCount > 0 ? "gold" : "green"}
+          hint="Score below 50"
+        />
+      </KpiGrid>
+
+      {loading && teachers.length === 0 ? (
+        <TimellyLoader title="Loading teacher audit" steps={["Teachers", "Scores", "Audit history"]} />
+      ) : (
+        <Panel
+          title="Teachers"
+          description={loading ? "Refreshing…" : "Add a record with Good or Concern; open History to see past records"}
+          icon={ClipboardCheck}
+          bodyClassName="p-0"
+        >
+          {teachers.length === 0 ? (
+            <EmptyState title="No teachers found" description="Try a different search." />
           ) : (
-            <div className="space-y-4">
-              {loading && (
-                <div className="text-xs text-fg-subtle">Refreshing teacher audit data...</div>
-              )}
-              {teachers.length === 0 ? (
-                <Panel bodyClassName="p-0">
-                  <EmptyState title="No teachers found" description="Try a different search." />
-                </Panel>
-              ) : (
-                teachers.map((t) => (
-                  <TeacherAuditCard
-                    key={t.id}
-                    teacher={t}
-                    isAddFormOpen={expandedTeacherId === t.id}
-                    addFormMode={addFormMode}
-                    records={recordsByTeacher[t.id] ?? []}
-                    isHistoryOpen={!!historyExpanded[t.id]}
-                    category={category}
-                    customCategory={customCategory}
-                    description={description}
-                    scoreImpact={scoreImpact}
-                    saving={saving}
-                    onCategoryChange={setCategory}
-                    onCustomCategoryChange={setCustomCategory}
-                    onDescriptionChange={setDescription}
-                    onScoreImpactChange={setScoreImpact}
-                    onOpenAddGood={() => openAddForm(t, "good")}
-                    onOpenAddBad={() => openAddForm(t, "bad")}
-                    onToggleHistory={() => toggleHistory(t.id)}
-                    onSaveRecord={saveRecord}
-                    onCloseAddForm={() => setExpandedTeacherId(null)}
-                  />
-                ))
-              )}
-            </div>
+            <ul className="divide-y divide-line-subtle">
+              {teachers.map((t) => (
+                <TeacherAuditCard
+                  key={t.id}
+                  teacher={t}
+                  isAddFormOpen={expandedTeacherId === t.id}
+                  addFormMode={addFormMode}
+                  records={recordsByTeacher[t.id] ?? []}
+                  isHistoryOpen={!!historyExpanded[t.id]}
+                  category={category}
+                  customCategory={customCategory}
+                  description={description}
+                  scoreImpact={scoreImpact}
+                  saving={saving}
+                  onCategoryChange={setCategory}
+                  onCustomCategoryChange={setCustomCategory}
+                  onDescriptionChange={setDescription}
+                  onScoreImpactChange={setScoreImpact}
+                  onOpenAddGood={() => openAddForm(t, "good")}
+                  onOpenAddBad={() => openAddForm(t, "bad")}
+                  onToggleHistory={() => toggleHistory(t.id)}
+                  onSaveRecord={saveRecord}
+                  onCloseAddForm={() => setExpandedTeacherId(null)}
+                />
+              ))}
+            </ul>
           )}
+        </Panel>
+      )}
     </SaPage>
   );
 }

@@ -1,5 +1,7 @@
 "use client";
 
+import type React from "react";
+
 import { Bell, Search, Settings } from "lucide-react";
 import SectionHeader from "./SectionHeader";
 import NotificationPanel from "./NotificationPanel";
@@ -24,9 +26,19 @@ interface AppHeaderProps {
   profile?: HeaderProfile;
   /** When true, do not show search and notification icons (e.g. Super Admin) */
   hideSearchAndNotifications?: boolean;
+  /** Extra controls shown before the bell (e.g. the parent portal's language switcher). */
+  headerActions?: React.ReactNode;
+  /** Translated "Welcome back" (defaults to English). */
+  welcomeLabel?: string;
 }
 
-export default function AppHeader({ title, profile, hideSearchAndNotifications = false }: AppHeaderProps) {
+export default function AppHeader({
+  title,
+  profile,
+  hideSearchAndNotifications = false,
+  headerActions,
+  welcomeLabel = "Welcome back",
+}: AppHeaderProps) {
   const {
     pathname,
     showProfile,
@@ -57,12 +69,13 @@ export default function AppHeader({ title, profile, hideSearchAndNotifications =
           <div className="min-w-0 flex-1">
             <SectionHeader title={title} />
             <p className="hidden truncate pl-1 text-xs text-fg-subtle md:block">
-              Welcome back, <span className="font-medium text-fg-muted">{displayName.split(" ")[0]}</span>
+              {welcomeLabel}, <span className="font-medium text-fg-muted">{displayName.split(" ")[0]}</span>
             </p>
           </div>
 
           {/* RIGHT: actions */}
           <div className="flex flex-shrink-0 items-center gap-0.5 sm:gap-1">
+            {headerActions}
             {!hideSearchAndNotifications && (
               <button
                 type="button"

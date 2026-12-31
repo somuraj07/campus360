@@ -1,14 +1,13 @@
 "use client";
 
-import { useEffect, useState, useMemo } from "react";
-import { BookOpen, Calendar, CheckCircle2 } from "lucide-react";
-import { Badge, KpiCard } from "../../common/ui";
-import { CalendarClock, Hourglass } from "lucide-react";
-import PageHeader from "../../common/PageHeader";
+import { useEffect, useMemo, useState } from "react";
+import { BookOpen, CalendarClock, CheckCircle2, ChevronDown, ClipboardList, Hourglass, ListChecks } from "lucide-react";
+import { Badge, EmptyState } from "../../common/ui";
+import { CalendarLeaf, Stat, StatSheet, Sheet, DiaryPage, DiaryHeader } from "../kit/diary";
 import ParentTimellyLoader from "../ParentTimellyLoader";
 import { fetchExamTerms } from "@/lib/api/examTerms";
+import { useParentT } from "@/app/_components/i18n/parent/ParentI18n";
 
-// Interfaces to match your API structure
 interface SyllabusUnit {
   id: string;
   unitName: string;
@@ -35,257 +34,284 @@ interface TermData {
   id: string;
   name: string;
   status: "COMPLETED" | "UPCOMING" | "ONGOING";
-  class: {
-    teacher: { name: string | null } | null; name: string; section: string
-  };
-  teacher?: { name: string };
+  class: { teacher: { name: string | null } | null; name: string; section: string };
   schedules: ExamSchedule[];
   syllabus: SyllabusTracking[];
 }
 
+const STATUS_TONE = { UPCOMING: "sky", ONGOING: "green", COMPLETED: "navy" } as const;
+
+function startOfDay(d: Date) {
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+}
+
+function subjectProgress(s: SyllabusTracking) {
+  // Some schools only track per-unit progress and leave the subject total at 0.
+  return s.units.length > 0
+    ? Math.round(s.units.reduce((acc, u) => acc + u.completedPercent, 0) / s.units.length)
+    : s.completedPercent;
+}
+
+function formatDuration(min: number) {
+  if (!min) return "";
+  const h = Math.floor(min / 60);
+  const m = min % 60;
+  return h ? `${h}h${m ? ` ${m}m` : ""}` : `${m}m`;
+}
+
 export default function ParentExamsTab() {
+  const { t, locale } = useParentT();
+  const statusLabel = (st: TermData["status"]) => t(`ex.status.${st}`);
   const [rawData, setRawData] = useState<TermData[]>([]);
-  const [selectedTermName, setSelectedTermName] = useState<string>("");
-  const [selectedSubject, setSelectedSubject] = useState<string>("all");
+  const [selectedTermName, setSelectedTermName] = useState("");
+  const [openSubject, setOpenSubject] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
-  const [showAllSchedules, setShowAllSchedules] = useState(false);
 
   useEffect(() => {
-    const fetchExams = async () => {
+    (async () => {
       try {
         const { data: result } = await fetchExamTerms();
-        const data: TermData[] = Array.isArray(result)
-          ? result
-          : (result as { terms?: TermData[] })?.terms || [];
+        const data: TermData[] = Array.isArray(result) ? result : (result as { terms?: TermData[] })?.terms || [];
         setRawData(data);
-
         if (data.length > 0) {
-          const firstUpcoming = data.find((t) => t.status === "UPCOMING");
-          setSelectedTermName(firstUpcoming ? firstUpcoming.name : data[0].name);
+          const preferred = data.find((t) => t.status === "ONGOING") ?? data.find((t) => t.status === "UPCOMING");
+          setSelectedTermName((preferred ?? data[0]).name);
         }
       } catch (e) {
         console.error("Fetch failed", e);
       } finally {
         setLoading(false);
       }
-    };
-    fetchExams();
+    })();
   }, []);
 
   const uniqueTerms = useMemo(() => {
-    const map = new Map<string, { name: string; status: string }>();
-    rawData.forEach((t) => {
-      if (!map.has(t.name)) {
-        map.set(t.name, { name: t.name, status: t.status });
-      }
-    });
+    const map = new Map<string, { name: string; status: TermData["status"] }>();
+    rawData.forEach((t) => !map.has(t.name) && map.set(t.name, { name: t.name, status: t.status }));
     return Array.from(map.values());
   }, [rawData]);
 
-  const activeTermData = useMemo(() => {
-    return rawData.filter((t) => t.name === selectedTermName);
-  }, [rawData, selectedTermName]);
+  const activeTermData = useMemo(() => rawData.filter((t) => t.name === selectedTermName), [rawData, selectedTermName]);
+  const termStatus: TermData["status"] =
+    activeTermData.length === 0
+      ? "UPCOMING"
+      : activeTermData.every((t) => t.status === "COMPLETED")
+        ? "COMPLETED"
+        : activeTermData.some((t) => t.status === "ONGOING")
+          ? "ONGOING"
+          : "UPCOMING";
 
-  const isTermCompleted = activeTermData.every((t) => t.status === "COMPLETED");
+  const schedules = useMemo(
+    () =>
+      activeTermData
+        .flatMap((t) => t.schedules)
+        .sort((a, b) => new Date(a.examDate).getTime() - new Date(b.examDate).getTime()),
+    [activeTermData]
+  );
 
-  const activeSchedules = useMemo(() => {
-    return activeTermData.flatMap((t) => t.schedules).sort((a, b) =>
-      new Date(a.examDate).getTime() - new Date(b.examDate).getTime()
-    );
+  const syllabus = useMemo(() => {
+    const bySubject = new Map<string, SyllabusTracking>();
+    activeTermData.flatMap((t) => t.syllabus).forEach((s) => !bySubject.has(s.subject) && bySubject.set(s.subject, s));
+    return Array.from(bySubject.values());
   }, [activeTermData]);
 
-  const activeSubjects = useMemo(() => {
-    return Array.from(new Set(activeTermData.flatMap((t) => t.syllabus.map((s) => s.subject))));
-  }, [activeTermData]);
-
-  const nextExamDate = activeSchedules[0] ? new Date(activeSchedules[0].examDate) : null;
-  const daysLeft = nextExamDate
-    ? Math.max(0, Math.ceil((nextExamDate.getTime() - new Date().getTime()) / (1000 * 60 * 60 * 24)))
-    : 0;
+  const today = startOfDay(new Date());
+  const nextExam = schedules.find((s) => startOfDay(new Date(s.examDate)) >= today) ?? null;
+  const daysLeft = nextExam ? Math.round((startOfDay(new Date(nextExam.examDate)) - today) / 86400000) : null;
+  const avgSyllabus = syllabus.length
+    ? Math.round(syllabus.reduce((a, s) => a + subjectProgress(s), 0) / syllabus.length)
+    : null;
 
   if (loading) {
     return (
-      <div className="p-10 flex justify-center">
-        <ParentTimellyLoader preset="exams" className="w-full max-w-2xl" />
-      </div>
+      <DiaryPage>
+        <DiaryHeader eyebrow={t("common.yourChild")} title={t("nav.exams")} />
+        <ParentTimellyLoader preset="exams" className="w-full" />
+      </DiaryPage>
+    );
+  }
+
+  if (uniqueTerms.length === 0) {
+    return (
+      <DiaryPage>
+        <DiaryHeader eyebrow={t("common.yourChild")} title={t("nav.exams")} description={t("ex.desc")} />
+        <Sheet>
+          <EmptyState
+            icon={ClipboardList}
+            title={t("ex.emptyTitle")}
+            description={t("ex.emptyDesc")}
+          />
+        </Sheet>
+      </DiaryPage>
     );
   }
 
   return (
-    <div className="mx-auto w-full max-w-[1400px] pb-10 text-fg">
-      <PageHeader
-        eyebrow="Your child"
-        title="Exams & Syllabus"
-        subtitle={selectedTermName ? `Viewing details for ${selectedTermName}` : "Exam schedule and syllabus progress"}
-        rightSlot={<Badge tone={isTermCompleted ? "navy" : "green"} dot>{isTermCompleted ? "Term completed" : "Active term"}</Badge>}
+    <DiaryPage>
+      <DiaryHeader
+        eyebrow={t("common.yourChild")}
+        title={t("nav.exams")}
+        description={t("ex.desc")}
       />
 
-      <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <KpiCard
-          label="Next Exam"
-          value={nextExamDate ? nextExamDate.toLocaleDateString("en-IN", { month: "short", day: "numeric" }) : "--"}
-          icon={CalendarClock}
-          hint={selectedTermName || "No term selected"}
-        />
-        <KpiCard label="Days Left" value={daysLeft} icon={Hourglass} tone="gold" hint="Until the next exam" />
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div className="lg:col-span-3 space-y-4">
-          <div className="flex flex-col gap-3">
-            {uniqueTerms.map((term) => (
-              <button
-                key={term.name}
-                onClick={() => {
-                  setSelectedTermName(term.name);
-                  setSelectedSubject("all");
-                  setShowAllSchedules(false);
-                }}
-                className={`p-2 pl-4 rounded-2xl text-left transition-all border ${selectedTermName === term.name
-                  ? " border-primary/50 bg-elev-2 ring-1 ring-primary/20"
-                  : "border-line-subtle bg-elev-1 hover:bg-elev-3"
-                  }`}
-              >
-                <p className="font-bold text-[12px] capitalize">{term.name} Examination</p>
-                <span className={`text-[10px] font-bold uppercase tracking-wider ${term.status === 'UPCOMING' ? 'text-primary' : 'text-fg-subtle'
-                  }`}>
-                  {term.status}
-                </span>
-              </button>
-            ))}
-          </div>
-
-          <div className="somu rounded-2xl p-5 border-none">
-            <h3 className="font-bold mb-4 flex items-center gap-2 text-fg">
-              <Calendar size={16} className="text-primary" /> Schedule
-            </h3>
-            <div className="space-y-3">
-              {(showAllSchedules ? activeSchedules : activeSchedules.slice(0, 2)).map((exam) => (
-                <div key={exam.id} className="bg-elev-1 p-4 rounded-2xl flex items-center gap-4 border border-line-subtle">
-                  <div className="text-center border-r border-line pr-3">
-                    <p className="text-lg font-bold leading-tight">{new Date(exam.examDate).getDate()}</p>
-                    <p className="text-[9px] text-fg-subtle uppercase">
-                      {new Date(exam.examDate).toLocaleString('default', { month: 'short' })}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="font-bold capitalize text-sm">{exam.subject}</p>
-                    <p className="text-[10px] text-fg-subtle">{exam.startTime}</p>
-                  </div>
-                </div>
-              ))}
-              {activeSchedules.length > 2 && (
+      {/* Term picker — sideways scroll on phones */}
+      {uniqueTerms.length > 1 && (
+        <div className="-mx-3 overflow-x-auto px-3 no-scrollbar sm:mx-0 sm:px-0">
+          <div className="flex gap-2">
+            {uniqueTerms.map((term) => {
+              const active = term.name === selectedTermName;
+              return (
                 <button
-                  onClick={() => setShowAllSchedules(!showAllSchedules)}
-                  className="w-full text-center text-primary text-xs font-bold pt-1 hover:underline transition-all"
+                  key={term.name}
+                  type="button"
+                  onClick={() => {
+                    setSelectedTermName(term.name);
+                    setOpenSubject(null);
+                  }}
+                  aria-pressed={active}
+                  className={`shrink-0 rounded-xl border px-4 py-2.5 text-left transition ${
+                    active ? "border-primary bg-primary/10 ring-1 ring-primary/30" : "border-line bg-elev-1 hover:bg-elev-2"
+                  }`}
                 >
-                  {showAllSchedules ? "Show less" : "View all"}
+                  <p className="text-[13px] font-semibold capitalize text-fg">{term.name}</p>
+                  <p className="text-[11px] text-fg-subtle">{statusLabel(term.status)}</p>
                 </button>
-              )}
-            </div>
+              );
+            })}
           </div>
         </div>
+      )}
 
-        <div className="lg:col-span-9 space-y-6">
-          {isTermCompleted ? (
-            <div className="somu rounded-2xl p-12 border-none flex flex-col items-center justify-center text-center">
-              <div className="bg-elev-1 p-6 rounded-full mb-4">
-                <CheckCircle2 size={48} className="text-primary" />
-              </div>
-              <h2 className="text-2xl font-bold mb-2">Examination Completed</h2>
-              <p className="text-fg-subtle max-w-xs">All syllabus and exams for {selectedTermName} have been concluded.</p>
-            </div>
+      <StatSheet phoneCols={2}>
+        <Stat
+          label={t("ex.kpi.next")}
+          value={nextExam ? new Date(nextExam.examDate).toLocaleDateString(locale, { day: "numeric", month: "short" }) : "—"}
+          icon={CalendarClock}
+          tone="sky"
+          hint={nextExam ? <span className="capitalize">{nextExam.subject}</span> : termStatus === "COMPLETED" ? t("ex.kpi.termFinished") : t("ex.kpi.noneScheduled")}
+        />
+        <Stat
+          label={t("ex.kpi.daysLeft")}
+          value={daysLeft === null ? "—" : daysLeft === 0 ? t("common.today") : daysLeft}
+          icon={Hourglass}
+          tone="gold"
+          hint={daysLeft === null ? t("ex.kpi.noUpcoming") : t("ex.kpi.untilNext")}
+        />
+        <Stat label={t("ex.kpi.count")} value={schedules.length} icon={ListChecks} tone="navy" hint={<span className="capitalize">{selectedTermName}</span>} />
+        <Stat
+          label={t("ex.kpi.syllabus")}
+          value={avgSyllabus === null ? "—" : `${avgSyllabus}%`}
+          icon={BookOpen}
+          tone="green"
+          hint={syllabus.length ? t("ex.kpi.avgOf", { n: syllabus.length }) : t("ex.kpi.notTracked")}
+        />
+      </StatSheet>
+
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-5 lg:gap-8">
+        <Sheet
+          title={t("ex.timetable")}
+          icon={CalendarClock}
+          actions={<Badge tone={STATUS_TONE[termStatus]} dot>{statusLabel(termStatus)}</Badge>}
+          bodyClassName=""
+          className="lg:col-span-2"
+        >
+          {schedules.length === 0 ? (
+            <EmptyState icon={CalendarClock} title={t("ex.datesTbd")} description={t("ex.datesTbdDesc")} />
           ) : (
-            <>
-              <div className="flex gap-2 overflow-x-auto no-scrollbar pb-2">
-                <button
-                  onClick={() => setSelectedSubject("all")}
-                  className={`px-5 py-2 rounded-full text-xs font-bold whitespace-nowrap transition-all ${selectedSubject === "all" ? "bg-primary text-on-primary" : "somu border-none"
-                    }`}
-                >
-                  All Subjects
-                </button>
-                {activeSubjects.map((sub) => (
-                  <button
-                    key={sub}
-                    onClick={() => setSelectedSubject(sub)}
-                    className={`px-5 py-2 rounded-full text-xs font-bold whitespace-nowrap transition-all capitalize ${selectedSubject === sub ? "bg-primary text-on-primary" : "somu border-none"
-                      }`}
-                  >
-                    {sub}
-                  </button>
-                ))}
-              </div>
-
-              {(selectedSubject === "all" ? activeSubjects : [selectedSubject]).map((subName) => {
-                const syllabusItem = activeTermData.flatMap(t => t.syllabus).find(s => s.subject === subName);
-                if (!syllabusItem) return null;
-
-                // FIX: Calculate progress based on units if API completedPercent is 0
-                const unitCount = syllabusItem.units.length;
-                const calculatedProgress = unitCount > 0
-                  ? Math.round(syllabusItem.units.reduce((acc, u) => acc + u.completedPercent, 0) / unitCount)
-                  : syllabusItem.completedPercent;
-
+            <ul className="divide-y divide-line-subtle">
+              {schedules.map((exam) => {
+                const d = new Date(exam.examDate);
+                const past = startOfDay(d) < today;
+                const isNext = nextExam?.id === exam.id;
                 return (
-                  <div key={subName} className="somu rounded-2xl p-6 md:p-8 border-none mb-6">
-                    <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-6 mb-8">
-                      <div className="flex items-center gap-4">
-                        <div className="bg-elev-2 p-3 rounded-2xl">
-                          <BookOpen className="text-primary" size={24} />
-                        </div>
-                        <div>
-                          <h2 className="text-xl font-bold capitalize">{subName}</h2>
-                          {activeTermData[0]?.class?.teacher?.name ? (
-                            <div className="flex items-center gap-2 text-fg-subtle text-xs">
-                              <span className="w-1.5 h-1.5 rounded-full bg-elev-3"></span>
-                              <span>{activeTermData[0].class.teacher.name}</span>
-                            </div>
-                          ) : null}
-                        </div>
-                      </div>
-
-                      <div className="w-full md:w-auto">
-                        <div className="flex justify-between md:justify-end items-center gap-3 mb-2">
-                          <span className="text-[10px] text-fg-subtle uppercase font-bold tracking-widest">Completion</span>
-                          <span className="text-lg font-bold">{calculatedProgress}%</span>
-                        </div>
-                        <div className="w-full md:w-40 h-1.5 bg-elev-2 rounded-full overflow-hidden">
-                          <div className="bg-primary h-full rounded-full transition-all duration-500" style={{ width: `${calculatedProgress}%` }} />
-                        </div>
-                      </div>
+                  <li key={exam.id} className={`flex items-center gap-3 px-4 py-3 sm:px-6 ${past ? "opacity-60" : ""}`}>
+                    <CalendarLeaf date={d} locale={locale} muted={!isNext} />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-semibold capitalize text-fg">{exam.subject}</p>
+                      <p className="text-xs text-fg-subtle">
+                        {d.toLocaleDateString(locale, { weekday: "short" })} · {exam.startTime}
+                        {exam.durationMin ? ` · ${formatDuration(exam.durationMin)}` : ""}
+                      </p>
                     </div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                      {syllabusItem.units.map((unit) => (
-                        <div key={unit.id} className="bg-elev-1 p-4 rounded-2xl flex justify-between items-center border border-line-subtle">
-                          <div className="flex items-center gap-3">
-                            <div className={`w-2 h-2 rounded-full ${unit.completedPercent === 100 ? 'bg-primary' : 'bg-blue-400'}`} />
-                            <span className="text-sm font-medium text-fg">{unit.unitName}</span>
-                          </div>
-                          {unit.completedPercent === 100 ? (
-                            <div className="flex items-center gap-1.5 bg-primary/10 px-3 py-1 rounded-lg border border-primary/20">
-                              <CheckCircle2 size={12} className="text-primary" />
-                              <span className="text-[10px] font-bold text-primary uppercase">Done</span>
-                            </div>
-                          ) : (
-                            <div className="flex items-center gap-3">
-                              <span className="text-[10px] font-bold text-fg-faint uppercase">{unit.completedPercent}%</span>
-                              <div className="w-10 h-1 bg-elev-2 rounded-full overflow-hidden">
-                                <div className="bg-blue-400 h-full" style={{ width: `${unit.completedPercent}%` }} />
-                              </div>
-                            </div>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                  </div>
+                    {isNext && <Badge tone="sky">{t("ex.nextBadge")}</Badge>}
+                    {past && <CheckCircle2 size={16} className="shrink-0 text-fg-faint" aria-label={t("ex.done")} />}
+                  </li>
                 );
               })}
-            </>
+            </ul>
           )}
-        </div>
+        </Sheet>
+
+        <Sheet
+          title={t("ex.syllabus")}
+          description={t("ex.syllabusHint")}
+          icon={BookOpen}
+          bodyClassName=""
+          className="lg:col-span-3"
+        >
+          {syllabus.length === 0 ? (
+            <EmptyState icon={BookOpen} title={t("ex.syllabusEmpty")} description={t("ex.syllabusEmptyDesc")} />
+          ) : (
+            <ul className="divide-y divide-line-subtle">
+              {syllabus.map((s) => {
+                const pct = subjectProgress(s);
+                const open = openSubject === s.subject;
+                const units = [...s.units].sort((a, b) => a.order - b.order);
+                const done = units.filter((u) => u.completedPercent >= 100).length;
+                return (
+                  <li key={s.subject}>
+                    <button
+                      type="button"
+                      onClick={() => setOpenSubject(open ? null : s.subject)}
+                      aria-expanded={open}
+                      className="flex w-full items-center gap-3 px-4 py-3.5 text-left transition-colors hover:bg-elev-2 sm:px-5"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-baseline justify-between gap-3">
+                          <p className="truncate text-sm font-semibold capitalize text-fg">{s.subject}</p>
+                          <p className="text-sm font-semibold tabular-nums text-fg">{pct}%</p>
+                        </div>
+                        <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-elev-3">
+                          <div
+                            className={`h-full rounded-full transition-[width] duration-700 ${pct >= 100 ? "bg-emerald-500" : "bg-primary"}`}
+                            style={{ width: `${Math.min(100, pct)}%` }}
+                          />
+                        </div>
+                        {units.length > 0 && (
+                          <p className="mt-1.5 text-[11px] text-fg-subtle">
+                            {t("ex.unitsDone", { done, total: units.length })}
+                          </p>
+                        )}
+                      </div>
+                      {units.length > 0 && (
+                        <ChevronDown size={16} className={`shrink-0 text-fg-faint transition-transform ${open ? "rotate-180" : ""}`} aria-hidden />
+                      )}
+                    </button>
+                    {open && units.length > 0 && (
+                      <ul className="space-y-1.5 px-4 pb-4 sm:px-5">
+                        {units.map((u) => {
+                          const complete = u.completedPercent >= 100;
+                          return (
+                            <li key={u.id} className="flex items-center gap-3 rounded-lg bg-well px-3 py-2">
+                              {complete ? (
+                                <CheckCircle2 size={15} className="shrink-0 text-emerald-600 dark:text-emerald-400" />
+                              ) : (
+                                <span className="h-[15px] w-[15px] shrink-0 rounded-full border-2 border-line-strong" aria-hidden />
+                              )}
+                              <span className={`min-w-0 flex-1 truncate text-[13px] ${complete ? "text-fg-muted" : "text-fg"}`}>{u.unitName}</span>
+                              <span className="text-xs font-medium tabular-nums text-fg-subtle">{complete ? t("ex.done") : `${u.completedPercent}%`}</span>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </Sheet>
       </div>
-    </div>
+    </DiaryPage>
   );
 }

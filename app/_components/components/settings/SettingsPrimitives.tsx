@@ -30,17 +30,18 @@ export function CardTitle({
   subtitleClassName,
 }: CardTitleProps) {
   return (
-    <div className={["flex items-center gap-3", wrapperClassName || ""].join(" ")}>
-      <div
+    <div className={["flex items-start gap-3", wrapperClassName || ""].join(" ")}>
+      <span
         className={[
+          "mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary [&>svg]:h-4 [&>svg]:w-4",
           iconContainerClassName || "",
         ].join(" ")}
       >
         {icon}
-      </div>
-      <div>
-        <h2 className={["font-bold text-fg text-lg flex items-center gap-2", titleClassName || ""].join(" ")}>{title}</h2>
-        <p className={["text-sm text-fg-muted mt-1", subtitleClassName || ""].join(" ")}>{subtitle}</p>
+      </span>
+      <div className="min-w-0">
+        <h2 className={["flex items-center gap-2 text-[15px] font-semibold text-fg", titleClassName || ""].join(" ")}>{title}</h2>
+        <p className={["mt-0.5 text-xs text-fg-subtle", subtitleClassName || ""].join(" ")}>{subtitle}</p>
       </div>
     </div>
   );

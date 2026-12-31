@@ -1,3 +1,4 @@
+import { btnClass } from "../../common/ui";
 import { Mail, MapPin, Phone, User } from "lucide-react";
 import SearchInput from "../../common/SearchInput";
 import { CardTitle, Field } from "../SettingsPrimitives";
@@ -19,44 +20,45 @@ export function SchoolAdminAccountCard({
   return (
     <div className={CARD_CLASS}>
       <div className={CARD_HEADER_CLASS}>
-        <CardTitle icon={<User className="text-primary" size={22} />} title="School Admin Account Information" subtitle="Update your personal details" />
+        <CardTitle icon={<User className="text-primary" size={22} />} title="Account" subtitle="Update your personal details" />
       </div>
       <div className={CARD_BODY_CLASS}>
         <div className="flex items-center gap-4">
           <div className="relative">
-            <img
-              src={form.photoUrl || `https://ui-avatars.com/api/?name=${encodeURIComponent(form.name || "Admin")}&size=80&background=4ade80&color=fff`}
-              alt={form.name || "Admin"}
-              className="w-20 h-20 rounded-2xl object-cover border-2 border-line"
-              onError={(e) => {
-                const target = e.target as HTMLImageElement;
-                target.src = `https://ui-avatars.com/api/?name=${encodeURIComponent(form.name || "Admin")}&size=80&background=4ade80&color=fff`;
-              }}
-              key={form.photoUrl}
-            />
+            {form.photoUrl ? (
+              <img
+                src={form.photoUrl}
+                alt={form.name || "Admin"}
+                className="h-16 w-16 rounded-2xl object-cover ring-1 ring-line"
+                key={form.photoUrl}
+              />
+            ) : (
+              <span className="flex h-16 w-16 items-center justify-center rounded-2xl bg-primary/10 text-xl font-semibold text-primary" aria-hidden>
+                {(form.name || "A")
+                  .split(/\s+/)
+                  .filter(Boolean)
+                  .slice(0, 2)
+                  .map((w) => w[0]?.toUpperCase())
+                  .join("")}
+              </span>
+            )}
             {uploading && (
-              <div className="absolute inset-0 bg-overlay rounded-2xl flex items-center justify-center">
-                <div className="w-6 h-6 border-2 border-line border-t-primary rounded-full animate-spin" />
+              <div className="absolute inset-0 flex items-center justify-center rounded-2xl bg-overlay">
+                <div className="h-6 w-6 animate-spin rounded-full border-2 border-line border-t-primary" />
               </div>
             )}
           </div>
           <div>
-            <h3 className="font-bold text-fg">Admin Profile Photo</h3>
-            <p className="text-sm text-fg-muted">JPG, PNG or GIF. Max 2MB</p>
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/*"
-              className="hidden"
-              onChange={handleUploadAvatar}
-            />
+            <p className="text-sm font-semibold text-fg">Profile photo</p>
+            <p className="text-xs text-fg-subtle">JPG, PNG or GIF, up to 2 MB</p>
+            <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={handleUploadAvatar} />
             <button
               type="button"
               onClick={() => fileInputRef?.current?.click()}
               disabled={uploading}
-              className="mt-2 px-4 py-2 bg-primary/20 text-primary border border-primary/30
-               rounded-xl text-sm font-medium hover:bg-primary/30 transition-all hover:scale-105 disabled:opacity-50 disabled:cursor-not-allowed">
-              {uploading ? "Uploading..." : "Edit Photo"}
+              className={`${btnClass("secondary", "sm")} mt-2`}
+            >
+              {uploading ? "Uploading…" : form.photoUrl ? "Change photo" : "Upload photo"}
             </button>
           </div>
         </div>

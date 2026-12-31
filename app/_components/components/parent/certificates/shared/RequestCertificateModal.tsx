@@ -1,6 +1,11 @@
-import { X } from "lucide-react";
+"use client";
+
+import { Loader2, X } from "lucide-react";
+import { Alert, btnClass, fieldClass, fieldLabelClass } from "../../../common/ui";
+import { useParentT, type MsgKey } from "@/app/_components/i18n/parent/ParentI18n";
 import { certificateTypes } from "./parentCertificatesHelpers";
 
+/** Bottom sheet on phones, centred dialog on larger screens. */
 export function RequestCertificateModal({
   requestLoading,
   onClose,
@@ -13,100 +18,67 @@ export function RequestCertificateModal({
 }: {
   requestLoading: boolean;
   onClose: () => void;
-  message: { text: string; type: "success" | "error" } | null;
+  message: { key: MsgKey; type: "success" | "error" } | null;
   certificateType: string;
   setCertificateType: (v: string) => void;
   requestReason: string;
   setRequestReason: (v: string) => void;
   onSubmit: () => void;
 }) {
+  const { t } = useParentT();
   return (
-    <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4">
-      <div
-        className="absolute inset-0 bg-overlay "
-        onClick={() => !requestLoading && onClose()}
-        aria-hidden="true"
-      />
-      <div className="relative z-10 w-full max-w-lg rounded-2xl bg-surface border border-line shadow-pop flex flex-col max-h-[90vh] overflow-hidden">
-        <div className="flex items-center justify-between px-6 py-4 border-b border-line">
-          <h3 className="text-lg font-bold text-fg">Request Certificate</h3>
+    <div className="fixed inset-0 z-[9999] flex items-end justify-center sm:items-center sm:p-4" role="dialog" aria-modal="true">
+      <div className="absolute inset-0 bg-overlay" onClick={() => !requestLoading && onClose()} aria-hidden="true" />
+      <div className="shadow-pop relative z-10 flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-2xl border border-line bg-surface sm:max-w-lg sm:rounded-2xl">
+        <div className="flex items-center justify-between border-b border-line px-5 py-4">
+          <h3 className="text-[17px] font-semibold text-fg">{t("cert.request")}</h3>
           <button
             type="button"
             onClick={() => !requestLoading && onClose()}
-            className="p-2 rounded-lg hover:bg-elev-3 text-fg-muted hover:text-fg transition"
-            aria-label="Close"
+            className="flex h-9 w-9 items-center justify-center rounded-lg text-fg-muted transition hover:bg-elev-2 hover:text-fg"
+            aria-label={t("chrome.cancel")}
           >
-            <X className="w-5 h-5" />
+            <X size={18} />
           </button>
         </div>
         <form
-          className="flex flex-col flex-1 overflow-y-auto"
+          className="flex flex-1 flex-col overflow-y-auto"
           onSubmit={(e) => {
             e.preventDefault();
             onSubmit();
           }}
         >
-          <div className="p-6 space-y-4">
-            {message && (
-              <div
-                className={`px-4 py-3 rounded-xl text-sm ${
-                  message.type === "success"
-                    ? "bg-primary/20 text-primary border border-primary/30"
-                    : "bg-red-500/20 text-red-700 dark:text-red-400 border border-red-500/30"
-                }`}
-              >
-                {message.text}
-              </div>
-            )}
-            <div>
-              <label htmlFor="certificate-type" className="block text-sm font-medium text-fg-muted mb-2">
-                Certificate type <span className="text-red-700 dark:text-red-400">*</span>
-              </label>
-              <select
-                id="certificate-type"
-                value={certificateType}
-                onChange={(e) => setCertificateType(e.target.value)}
-                required
-                className="w-full px-4 py-3 rounded-xl bg-elev-1 border border-line text-fg focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary"
-              >
-                <option value="" className="text-fg-faint bg-white">Select type</option>
-                {certificateTypes.map((opt) => (
-                  <option key={opt.value} value={opt.value} className="text-fg bg-surface">
-                    {opt.label}
+          <div className="space-y-4 p-5">
+            {message?.type === "error" && <Alert tone="error">{t(message.key)}</Alert>}
+            <label className="block">
+              <span className={fieldLabelClass}>{t("cert.f.type")}</span>
+              <select value={certificateType} onChange={(e) => setCertificateType(e.target.value)} className={fieldClass}>
+                <option value="">{t("cert.f.choose")}</option>
+                {certificateTypes.map((v) => (
+                  <option key={v} value={v}>
+                    {t(`ct.${v}`)}
                   </option>
                 ))}
               </select>
-            </div>
-            <div>
-              <label htmlFor="request-reason" className="block text-sm font-medium text-fg-muted mb-2">
-                Reason <span className="text-red-700 dark:text-red-400">*</span>
-              </label>
+            </label>
+            <label className="block">
+              <span className={fieldLabelClass}>{t("lv.f.reason")}</span>
               <textarea
-                id="request-reason"
                 value={requestReason}
                 onChange={(e) => setRequestReason(e.target.value)}
-                required
                 rows={4}
-                placeholder="Brief reason for requesting this certificate..."
-                className="w-full px-4 py-3 rounded-xl bg-elev-1 border border-line text-fg placeholder:text-fg-faint focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary resize-none"
+                placeholder={t("cert.f.reasonPh")}
+                className={`${fieldClass} h-28 resize-none py-3`}
               />
-            </div>
+            </label>
           </div>
-          <div className="flex gap-3 px-6 py-4 border-t border-line bg-surface">
-            <button
-              type="button"
-              onClick={onClose}
-              disabled={requestLoading}
-              className="flex-1 px-4 py-3 rounded-xl bg-elev-2 text-fg-muted hover:bg-elev-3 disabled:opacity-50 font-medium transition"
-            >
-              Cancel
+          <div className="mt-auto flex gap-3 border-t border-line px-5 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+            <button type="button" onClick={onClose} disabled={requestLoading} className={`${btnClass("secondary")} h-11 flex-1`}>
+              {t("chrome.cancel")}
             </button>
-            <button
-              type="submit"
-              disabled={requestLoading}
-              className="flex-1 px-4 py-3 rounded-xl bg-primary text-on-primary font-semibold hover:bg-primary/90 disabled:opacity-50 transition flex items-center justify-center gap-2"
-            >
-              {requestLoading ? "Submitting…" : "Submit request"}
+            <button type="submit" disabled={requestLoading} className={`${btnClass("primary")} h-11 flex-1`}>
+              {requestLoading && <Loader2 size={16} className="animate-spin" />}
+              {requestLoading ? t("lv.sending") : t("lv.send")}
             </button>
           </div>
         </form>

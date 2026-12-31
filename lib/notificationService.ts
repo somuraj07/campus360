@@ -1,6 +1,22 @@
 import { logger } from "@/lib/logger";
 import prisma from "@/lib/db";
 import type { NotificationType, Role } from "@prisma/client";
+import { after } from "next/server";
+import { sendPushToUsers } from "@/lib/push/webPush";
+
+/**
+ * Also deliver the notification as a device push (browser / installed app), without delaying the
+ * request: `after()` runs it once the response is sent. Outside a request (scripts, tests) it falls
+ * back to fire-and-forget. A failure never affects the saved notification.
+ */
+function pushInBackground(userIds: string[], type: NotificationType, title: string, message: string) {
+  const job = () => sendPushToUsers(userIds, { title, body: message, type });
+  try {
+    after(job);
+  } catch {
+    void job();
+  }
+}
 
 const STAFF_ROLES: Role[] = ["TEACHER", "SCHOOLADMIN"];
 
@@ -14,6 +30,7 @@ export async function createNotification(
     await prisma.notification.create({
       data: { userId, type, title, message },
     });
+    pushInBackground([userId], type, title, message);
   } catch (e) {
     logger.error("Create notification error:", e);
   }
@@ -30,6 +47,7 @@ export async function createNotificationsForUserIds(
     await prisma.notification.createMany({
       data: userIds.map((userId) => ({ userId, type, title, message })),
     });
+    pushInBackground(userIds, type, title, message);
   } catch (e) {
     logger.error("Create notifications error:", e);
   }

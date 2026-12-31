@@ -26,8 +26,12 @@ export async function GET(_req: Request, context: RouteParams) {
       ? session.user.schoolId
       : null;
 
-  // SUPERADMIN (or a session with no school) legitimately reads across tenants: stay on the
-  // owner connection. Everyone else runs on the RLS-restricted tenant connection.
+  if (role !== "SUPERADMIN" && !sessionSchoolId) {
+    return NextResponse.json({ message: "School not found in session" }, { status: 400 });
+  }
+
+  // SUPERADMIN legitimately reads across tenants: stay on the owner connection. Everyone else runs
+  // on the RLS-restricted tenant connection.
   const query = () => prisma.$queryRaw<
     Array<{
       id: string;
@@ -51,7 +55,7 @@ export async function GET(_req: Request, context: RouteParams) {
       fda."schoolId"
     FROM "FeeDiscountApproval" fda
     WHERE fda."studentId" = ${studentId}
-      AND (${role} = 'SUPERADMIN' OR ${sessionSchoolId} IS NULL OR fda."schoolId" = ${sessionSchoolId})
+      AND (${role} = 'SUPERADMIN' OR fda."schoolId" = ${sessionSchoolId})
     ORDER BY fda."createdAt" DESC
     LIMIT 10
   `;

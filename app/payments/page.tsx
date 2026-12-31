@@ -1,11 +1,10 @@
 "use client";
 
-import { useEffect, useState, useRef } from "react";
-import { useSearchParams } from "next/navigation";
+import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { CheckCircle, Users } from "lucide-react";
 import { useSession } from "next-auth/react";
-import PayButton from "@/app/_components/components/common/PayButton";
+import { ROUTES } from "@/app/_components/constants/routes";
 
 interface StudentFee {
   id: string;
@@ -36,9 +35,6 @@ interface FeeStats {
 
 export default function Page() {
   const { data: session, status } = useSession();
-  const searchParams = useSearchParams();
-  const verifiedRef = useRef(false);
-  const [fee, setFee] = useState<StudentFee | null>(null);
   const [loading, setLoading] = useState(true);
   const [adminFees, setAdminFees] = useState<FeeWithStudent[]>([]);
   const [stats, setStats] = useState<FeeStats | null>(null);
@@ -46,24 +42,6 @@ export default function Page() {
   const [totalFeeInput, setTotalFeeInput] = useState<number | "">("");
   const [feesInput, setFeesInput] = useState<number | "">("");
   const [saving, setSaving] = useState(false);
-
-  const fetchFee = async () => {
-    try {
-      setLoading(true);
-      const res = await fetch("/api/fees/mine");
-      const data = await res.json();
-      if (!res.ok) {
-        alert(data.message || "Failed to fetch fee details");
-        return;
-      }
-      setFee(data.fee);
-    } catch (err) {
-      console.error("Fetch fee error:", err);
-      alert("Something went wrong while fetching fee details");
-    } finally {
-      setLoading(false);
-    }
-  };
 
   const fetchAdminSummary = async () => {
     try {
@@ -92,57 +70,12 @@ export default function Page() {
     }
   };
 
-  // Handle HyperPG return: verify from URL params (if PG adds them) or from cookie (return_url has no query params)
-  useEffect(() => {
-    if (status !== "authenticated" || !session?.user || verifiedRef.current) return;
-    const success = searchParams.get("success");
-    const amount = searchParams.get("amount");
-    const orderId = searchParams.get("order_id");
-    let orderIdToVerify = orderId;
-    let amountToVerify = amount ? parseFloat(amount) : NaN;
-    if ((success !== "1" || !orderIdToVerify || !amount) && typeof document !== "undefined") {
-      const match = document.cookie.match(/hyperpg_pending=([^;]+)/);
-      if (match) {
-        try {
-          const [oid, amt] = decodeURIComponent(match[1]).split("|");
-          if (oid && amt) {
-            orderIdToVerify = oid;
-            amountToVerify = parseFloat(amt);
-            document.cookie = "hyperpg_pending=; path=/; max-age=0";
-          }
-        } catch {}
-      }
-    }
-    if (orderIdToVerify && !isNaN(amountToVerify) && amountToVerify > 0) {
-      verifiedRef.current = true;
-      fetch("/api/payment/verify", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          gateway: "HYPERPG",
-          order_id: orderIdToVerify,
-          amount: amountToVerify,
-        }),
-      })
-        .then(async (res) => {
-          const data = await res.json();
-          if (data.fee) setFee(data.fee);
-          if (session?.user?.role === "STUDENT") fetchFee();
-          if (!res.ok && data.message) alert(data.message);
-          window.history.replaceState({}, "", "/payments");
-        })
-        .catch((e) => {
-          console.error(e);
-          alert("Verification failed. Your payment may still have gone through; check fee status.");
-        });
-    }
-  }, [status, session?.user, searchParams]);
-
   useEffect(() => {
     if (status !== "authenticated") return;
     const role = session?.user?.role;
     if (role === "STUDENT") {
-      fetchFee();
+      // Paying needs a choice of fee heads, which only the parent portal's Fees tab offers.
+      window.location.replace(`${ROUTES.PARENT}?tab=fees`);
     } else if (role === "SCHOOLADMIN" || role === "SUPERADMIN") {
       fetchAdminSummary();
     } else {
@@ -175,19 +108,7 @@ export default function Page() {
 
   const role = session.user.role;
 
-  if (role === "STUDENT" && !fee) {
-    return (
-      <div className="min-h-screen bg-black flex items-center justify-center">
-        <div className="relative overflow-hidden bg-gradient-to-br from-elev-2 via-elev-2 to-elev-2 rounded-2xl shadow-card p-8 border border-line">
-          <p className="text-red-700 dark:text-red-400 font-semibold">
-            Fee details not configured for your profile. Please contact admin.
-          </p>
-        </div>
-      </div>
-    );
-  }
-
-  if (role !== "STUDENT" && role !== "SCHOOLADMIN" && role !== "SUPERADMIN") {
+  if (role !== "SCHOOLADMIN" && role !== "SUPERADMIN") {
     return (
       <div className="min-h-screen bg-black flex items-center justify-center">
         <div className="relative overflow-hidden bg-gradient-to-br from-elev-2 via-elev-2 to-elev-2 rounded-2xl shadow-card p-8 border border-line">
@@ -195,90 +116,6 @@ export default function Page() {
             Payments are available for students and school admins.
           </p>
         </div>
-      </div>
-    );
-  }
-
-  if (role === "STUDENT" && fee) {
-    const remainingAmount = fee.remainingFee;
-    const payable = remainingAmount;
-    const progress =
-      fee.finalFee > 0 ? Math.min((fee.amountPaid / fee.finalFee) * 100, 100) : 0;
-
-    return (
-      <div className="min-h-screen bg-black flex items-center justify-center p-4">
-        <motion.div
-          initial={{ opacity: 0, y: 30 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="relative overflow-hidden w-full max-w-md bg-gradient-to-br from-elev-2 via-elev-2 to-elev-2 rounded-2xl shadow-card p-8 border border-line space-y-6"
-        >
-          <div className="absolute inset-0 bg-gradient-to-r from-[#404040]/10 via-transparent to-[#404040]/10"></div>
-          <div className="relative">
-            {/* Header */}
-            <div className="text-center space-y-2">
-              <div className="w-16 h-16 bg-gradient-to-br from-elev-2 to-[#404040] rounded-xl flex items-center justify-center border border-line shadow-card mx-auto mb-4">
-                <CheckCircle className="w-8 h-8 text-fg" />
-              </div>
-              <h2 className="text-2xl font-bold text-fg">
-                Complete Your Payment
-              </h2>
-              <p className="text-fg-subtle">
-                Total Fee: <span className="font-semibold text-fg">₹{fee.totalFee}</span>
-              </p>
-              <p className="text-fg-subtle text-sm">
-                Fees:{" "}
-                <span className="font-semibold text-fg">₹{fee.finalFee}</span>
-              </p>
-              <p className="text-fg-subtle text-sm">
-                Paid: <span className="font-semibold text-fg">₹{fee.amountPaid}</span> &nbsp; | &nbsp;
-                Remaining: <span className="font-semibold text-fg">₹{fee.remainingFee}</span>
-              </p>
-            </div>
-
-            {/* Payment Summary */}
-            <div className="bg-elev-2 border border-line rounded-xl p-4 space-y-2">
-              <div className="flex justify-between">
-                <span className="text-fg-subtle">Pay now (full remaining)</span>
-                <span className="font-bold text-green-700 dark:text-green-400">
-                  ₹{payable.toFixed(2)}
-                </span>
-              </div>
-            </div>
-
-            {/* Progress Bar */}
-            {fee.finalFee > 0 && (
-              <div>
-                <div className="flex justify-between text-xs mb-1 text-fg-subtle">
-                  <span>Payment Progress</span>
-                  <span>
-                    ₹{fee.amountPaid.toFixed(2)} / ₹{fee.finalFee.toFixed(2)}
-                  </span>
-                </div>
-                <div className="w-full bg-elev-2 rounded-full h-2 overflow-hidden">
-                  <motion.div
-                    initial={{ width: 0 }}
-                    animate={{ width: `${progress}%` }}
-                    className="h-2 bg-gradient-to-r from-green-500 to-green-600 rounded-full"
-                  />
-                </div>
-              </div>
-            )}
-
-            {/* Pay Button */}
-            {remainingAmount <= 0 ? (
-              <motion.div
-                initial={{ scale: 0.95 }}
-                animate={{ scale: 1 }}
-                className="flex items-center justify-center gap-2 text-green-700 dark:text-green-400 bg-green-500/20 border border-green-500/30 rounded-xl p-4"
-              >
-                <CheckCircle />
-                <span className="font-semibold">All fees paid. Thank you!</span>
-              </motion.div>
-            ) : (
-              <PayButton amount={payable} onSuccess={fetchFee} />
-            )}
-          </div>
-        </motion.div>
       </div>
     );
   }

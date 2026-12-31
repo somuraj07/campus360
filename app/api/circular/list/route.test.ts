@@ -70,6 +70,13 @@ describe("GET /api/circular/list", () => {
     expect(res.status).toBe(401);
   });
 
+  it("returns 400 when the user has no school (e.g. a Super Admin)", async () => {
+    mockGetServerSession.mockResolvedValue({ user: { id: "u1", role: "SUPERADMIN" } });
+    mockSchoolFindFirst.mockResolvedValue(null);
+    expect((await GET(makeRequest())).status).toBe(400);
+    expect(mockWithTenantScopedClient).not.toHaveBeenCalled();
+  });
+
   it("resolves schoolId via admin lookup and backfills the user's schoolId for a SCHOOLADMIN", async () => {
     mockGetServerSession.mockResolvedValue({ user: { id: "u1", role: "SCHOOLADMIN" } });
     mockSchoolFindFirst.mockResolvedValue({ id: "s2" });

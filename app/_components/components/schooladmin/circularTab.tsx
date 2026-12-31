@@ -1,13 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { SaPage, SaPageHeader, KpiGrid, KpiCard, btnClass } from "../common/ui";
+import { SaPage, SaPageHeader, btnClass } from "../common/ui";
 
 import CircularFilters from "./circularTab/CircularFilters";
 import CircularList from "./circularTab/CircularList";
 import CircularForm from "./circularTab/CircularForm";
 import { CircularRow } from "./circularTab/types";
-import { AlertTriangle, Plus, Scroll, Users, X } from "lucide-react";
+import { Plus, X } from "lucide-react";
 import TimellyLoader from "../common/TimellyLoader";
 import {
   invalidateCirculars,
@@ -94,18 +94,6 @@ export default function SchoolAdminCircularsTab() {
         />
       )}
 
-      <KpiGrid>
-        <KpiCard label="Total Circulars" value={circulars.length} icon={Scroll} hint="For the selected audience" />
-        <KpiCard label="Showing" value={filteredCirculars.length} icon={Users} tone="sky" hint="After filters" />
-        <KpiCard label="High Importance" value={urgentCount} icon={AlertTriangle} tone="red" hint="Marked high or urgent" />
-        <KpiCard
-          label="Audience"
-          value={recipient === "all" ? "All" : recipient.charAt(0).toUpperCase() + recipient.slice(1).toLowerCase()}
-          icon={Users}
-          tone="gold"
-          hint={classId ? "Single class" : "All classes"}
-        />
-      </KpiGrid>
 
       <CircularFilters
         search={search}
@@ -122,7 +110,13 @@ export default function SchoolAdminCircularsTab() {
         <TimellyLoader compact title="Loading circulars" steps={["Notices", "Recipients", "Attachments"]} />
       ) : (
         <>
-          {loading && <p className="text-xs text-fg-subtle">Refreshing circulars...</p>}
+          <p className="text-xs text-fg-subtle">
+            {filteredCirculars.length === circulars.length
+              ? `${circulars.length} circular${circulars.length === 1 ? "" : "s"}`
+              : `${filteredCirculars.length} of ${circulars.length} circulars`}
+            {urgentCount > 0 ? ` · ${urgentCount} high importance` : ""}
+            {loading ? " · refreshing…" : ""}
+          </p>
           <CircularList circulars={filteredCirculars} />
         </>
       )}

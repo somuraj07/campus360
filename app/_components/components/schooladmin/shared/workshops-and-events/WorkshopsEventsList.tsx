@@ -1,3 +1,5 @@
+import { CalendarDays } from "lucide-react";
+import { Alert, EmptyState, btnClass } from "../../../common/ui";
 import TimellyLoader from "../../../common/TimellyLoader";
 import EventCard from "../../workshops/EventCard";
 import type { EventItem } from "./workshopsAndEventsTypes";
@@ -29,16 +31,10 @@ export function WorkshopsEventsList({
 }) {
   return (
     <section className="space-y-4">
-      <div className="flex items-center justify-between">
-        {loadingEvents && events.length > 0 && (
-          <span className="text-sm text-fg-subtle">Refreshing events...</span>
-        )}
-      </div>
+      {loadingEvents && events.length > 0 ? <p className="text-xs text-fg-subtle">Refreshing events…</p> : null}
 
       {eventsError && (
-        <div className="rounded-2xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-700 dark:text-red-300">
-          {eventsError}
-        </div>
+        <Alert tone="error">{eventsError}</Alert>
       )}
 
       {loadingEvents && events.length === 0 && !eventsError && (
@@ -50,12 +46,12 @@ export function WorkshopsEventsList({
       )}
 
       {!loadingEvents && events.length === 0 && !eventsError && (
-        <div className="rounded-2xl border border-line bg-elev-1 px-4 py-6 text-sm text-fg-subtle">
-          No workshops or events yet. Create one above.
+        <div className="rounded-2xl border border-dashed border-line">
+          <EmptyState icon={CalendarDays} title="No workshops or events yet" description="Use Create Event to plan the first one." />
         </div>
       )}
 
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
         {pagedEventsWithStatus.map(({ event, status }) => (
           <EventCard
             key={event.id}
@@ -87,7 +83,7 @@ export function WorkshopsEventsList({
               type="button"
               onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
               disabled={clampedPage === 1}
-              className="rounded-full px-4 py-2 text-xs font-semibold border border-line bg-elev-1 text-fg-muted hover:bg-elev-3 transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              className={btnClass("secondary", "sm")}
             >
               Previous
             </button>
@@ -95,7 +91,7 @@ export function WorkshopsEventsList({
               type="button"
               onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
               disabled={clampedPage === totalPages}
-              className="rounded-full px-4 py-2 text-xs font-semibold border border-line bg-elev-1 text-fg-muted hover:bg-elev-3 transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              className={btnClass("secondary", "sm")}
             >
               Next
             </button>

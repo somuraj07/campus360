@@ -1,3 +1,5 @@
+import { Scroll } from "lucide-react";
+import { EmptyState } from "../../common/ui";
 import { CircularRow } from "./types";
 import CircularCard from "./circularCard";
 
@@ -6,8 +8,15 @@ export default function CircularList({
 }: {
   circulars: CircularRow[];
 }) {
+  if (circulars.length === 0) {
+    return (
+      <div className="rounded-2xl border border-dashed border-line">
+        <EmptyState icon={Scroll} title="No circulars match" description="Clear the filters or create a new circular." />
+      </div>
+    );
+  }
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4 w-full min-w-0 pb-2">
+    <div className="grid w-full min-w-0 grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
       {circulars.map((c) => (
         <CircularCard key={c.id} c={c} />
       ))}

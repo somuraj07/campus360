@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+import { BadgePercent } from "lucide-react";
 import { formatRupee } from "@/lib/formatRupee";
 import { DISCOUNT_HEAD_OVERALL_KEY } from "../ModifyFeeModal";
 import type { DiscountApprovalSummary } from "./feesBreakdownHelpers";
@@ -40,101 +42,122 @@ export function FeeSummaryCards({
   displayRemainingAmount: number;
   previousYearRemainingAmount: number;
 }) {
+  const pct = Math.max(0, Math.min(100, Math.round(paidPercentage)));
+  const discountShown = raisedDiscountAmount ?? discountAmount;
+  const headLabel = discountFeeHeadLabel?.trim()
+    ? discountFeeHeadLabel
+    : discountFeeHeadKey?.trim()
+      ? discountFeeHeadKey.trim() === DISCOUNT_HEAD_OVERALL_KEY
+        ? "Overall / consolidated"
+        : discountFeeHeadKey
+      : null;
+  const showDiscountStrip =
+    discountShown > 0 || Boolean(approvalUi) || Boolean(headLabel) || Boolean(discountRemarks?.trim());
+
   return (
-    <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-      <div className="rounded-xl border border-line bg-surface p-4">
-        <p className="text-[13px] font-medium text-fg-subtle">Current Year Fees</p>
-        <p className="mt-2 text-2xl font-semibold tracking-tight text-fg tabular-nums">₹{formatRupee(displayTotalAmount)}</p>
-        <p className="text-xs text-amber-700 dark:text-amber-300 mt-1 font-semibold">
-          Pre-discount: ₹{formatRupee(displayPreDiscountTotal)}
-        </p>
-        <p className="text-xs text-amber-700 dark:text-amber-300 mt-1 font-semibold">
-          {raisedDiscountAmount != null ? "Raised discount" : "Discount"}: ₹
-          {formatRupee(raisedDiscountAmount ?? discountAmount)}
-        </p>
-        {approvalUi ? (
-          <p className={`text-[11px] mt-1 font-semibold ${approvalUi.text}`}>
-            Status: {approvalUi.label}
-          </p>
-        ) : null}
-        {approvalUi ? (
-          <div className={`mt-2 inline-flex max-w-full items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold ${approvalUi.border} ${approvalUi.bg} ${approvalUi.text}`}>
-            <span className={`h-1.5 w-1.5 rounded-full ${approvalUi.dot}`} />
-            <span>{approvalUi.chip}</span>
-            {raisedDiscountAmount ? (
-              <span>₹{formatRupee(raisedDiscountAmount)}</span>
+    <div className="space-y-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <Tile label="Current year fees" value={`₹${formatRupee(displayTotalAmount)}`}>
+          {discountShown > 0 ? (
+            <>
+              <span className="line-through">₹{formatRupee(displayPreDiscountTotal)}</span> before discount
+            </>
+          ) : (
+            "No discount applied"
+          )}
+        </Tile>
+        <Tile label="Paid" value={`₹${formatRupee(displayAmountPaid)}`}>
+          <span className="mb-1.5 block h-1.5 w-full overflow-hidden rounded-full bg-elev-3">
+            <span className="block h-full rounded-full bg-primary transition-all" style={{ width: `${pct}%` }} />
+          </span>
+          {pct}% of current year
+        </Tile>
+        <Tile
+          label="Due"
+          value={`₹${formatRupee(displayRemainingAmount)}`}
+          valueClass={displayRemainingAmount > 0 ? "text-red-700 dark:text-red-400" : "text-emerald-700 dark:text-emerald-400"}
+        >
+          {displayRemainingAmount > 0 ? `${100 - pct}% pending` : "All cleared"}
+        </Tile>
+        <Tile
+          label="Previous year due"
+          value={`₹${formatRupee(previousYearRemainingAmount)}`}
+          valueClass={previousYearRemainingAmount > 0 ? "text-amber-700 dark:text-amber-400" : undefined}
+        >
+          Tracked separately from current fees
+        </Tile>
+      </div>
+
+      {showDiscountStrip ? (
+        <div className="rounded-xl border border-line bg-surface px-4 py-3">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+            <span className="inline-flex items-center gap-2 font-semibold text-fg">
+              <BadgePercent size={15} className="text-accent-fg" aria-hidden />
+              {raisedDiscountAmount != null ? "Raised discount" : "Discount"} ₹{formatRupee(discountShown)}
+            </span>
+            {approvalUi ? (
+              <span
+                className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold ${approvalUi.border} ${approvalUi.bg} ${approvalUi.text}`}
+              >
+                <span className={`h-1.5 w-1.5 rounded-full ${approvalUi.dot}`} />
+                {approvalUi.label}
+              </span>
             ) : null}
-          </div>
-        ) : null}
-        {approvalState.length > 1 ? (
-          <div className="mt-2 space-y-1 rounded-lg border border-line bg-well px-2.5 py-2">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-fg-subtle">Raised discount history</p>
-            {approvalState.map((approval, index) => {
-              const statusStyle =
-                approval.status === "PENDING"
-                  ? "text-sky-800 dark:text-sky-200"
-                  : approval.status === "REJECTED"
-                    ? "text-red-800 dark:text-red-200"
-                    : "text-primary";
-              return (
-                <div key={approval.id} className="flex items-center justify-between gap-2 text-[11px]">
-                  <span className="min-w-0 truncate text-amber-800 dark:text-amber-100">
-                    #{index + 1} {approval.discountFeeHeadLabel || "Discount"}
-                  </span>
-                  <span className={`shrink-0 font-semibold ${statusStyle}`}>
-                    {approval.status} · ₹{formatRupee(approval.discountFixedAmount ?? 0)}
-                  </span>
-                </div>
-              );
-            })}
-          </div>
-        ) : null}
-        {(discountFeeHeadLabel?.trim() ||
-          discountRemarks?.trim() ||
-          discountFeeHeadKey?.trim()) ? (
-          <div className="mt-2 rounded-lg border border-amber-500/25 bg-well px-2.5 py-2 text-left space-y-1">
-            {discountFeeHeadLabel?.trim() ? (
-              <p className="text-[11px] text-amber-800 dark:text-amber-200">
-                <span className="font-semibold text-amber-700 dark:text-amber-300">Discount head: </span>
-                {discountFeeHeadLabel}
-              </p>
-            ) : discountFeeHeadKey?.trim() ? (
-              <p className="text-[11px] text-amber-800 dark:text-amber-200">
-                <span className="font-semibold text-amber-700 dark:text-amber-300">Discount head: </span>
-                {discountFeeHeadKey.trim() === DISCOUNT_HEAD_OVERALL_KEY
-                  ? "Overall / consolidated"
-                  : discountFeeHeadKey}
-              </p>
+            {headLabel ? (
+              <span className="text-xs text-fg-muted">
+                <span className="text-fg-subtle">Head:</span> {headLabel}
+              </span>
             ) : null}
             {discountRemarks?.trim() ? (
-              <p className="text-[11px] text-amber-800 dark:text-amber-200 leading-snug">
-                <span className="font-semibold text-amber-700 dark:text-amber-300">Remarks: </span>
-                {discountRemarks}
-              </p>
+              <span className="min-w-0 text-xs text-fg-muted">
+                <span className="text-fg-subtle">Remarks:</span> {discountRemarks}
+              </span>
             ) : null}
           </div>
-        ) : null}
-      </div>
+          {approvalState.length > 1 ? (
+            <ol className="mt-3 space-y-1 border-t border-line-subtle pt-2.5">
+              {approvalState.map((approval, index) => {
+                const statusStyle =
+                  approval.status === "PENDING"
+                    ? "text-sky-700 dark:text-sky-300"
+                    : approval.status === "REJECTED"
+                      ? "text-red-700 dark:text-red-300"
+                      : "text-emerald-700 dark:text-emerald-300";
+                return (
+                  <li key={approval.id} className="flex items-center justify-between gap-3 text-xs">
+                    <span className="min-w-0 truncate text-fg-muted">
+                      #{index + 1} {approval.discountFeeHeadLabel || "Discount"}
+                    </span>
+                    <span className={`shrink-0 font-semibold tabular-nums ${statusStyle}`}>
+                      {approval.status} · ₹{formatRupee(approval.discountFixedAmount ?? 0)}
+                    </span>
+                  </li>
+                );
+              })}
+            </ol>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+  );
+}
 
-      <div className="rounded-xl border border-line bg-surface p-4">
-        <p className="text-[13px] font-medium text-fg-subtle">Current Year Paid</p>
-        <p className="mt-2 text-2xl font-semibold tracking-tight text-fg tabular-nums">₹{formatRupee(displayAmountPaid)}</p>
-        <p className="text-xs text-primary mt-1 font-semibold">{Math.round(paidPercentage)}% Paid</p>
-      </div>
-
-      <div className="rounded-xl border border-line bg-surface p-4">
-        <p className="text-[13px] font-medium text-fg-subtle">Current Year Due</p>
-        <p className="mt-2 text-2xl font-semibold tracking-tight text-fg tabular-nums">₹{formatRupee(displayRemainingAmount)}</p>
-        <p className="text-xs text-red-700 dark:text-red-400 mt-1 font-semibold">
-          {Math.round(100 - paidPercentage)}% Pending
-        </p>
-      </div>
-
-      <div className="rounded-xl border border-line bg-surface p-4">
-        <p className="text-[13px] font-medium text-fg-subtle">Previous Year Due</p>
-        <p className="mt-2 text-2xl font-semibold tracking-tight text-fg tabular-nums">₹{formatRupee(previousYearRemainingAmount)}</p>
-        <p className="text-xs text-orange-700 dark:text-orange-300 mt-1 font-semibold">Kept separate from current fees</p>
-      </div>
+function Tile({
+  label,
+  value,
+  valueClass = "text-fg",
+  children,
+}: {
+  label: string;
+  value: string;
+  valueClass?: string;
+  children?: ReactNode;
+}) {
+  return (
+    <div className="rounded-xl border border-line bg-surface p-4">
+      <p className="text-[13px] font-medium text-fg-subtle">{label}</p>
+      <p className={`mt-1.5 text-2xl font-semibold tracking-tight tabular-nums ${valueClass}`}>{value}</p>
+      {children ? <div className="mt-2 text-xs text-fg-subtle">{children}</div> : null}
     </div>
   );
 }

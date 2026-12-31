@@ -3,10 +3,10 @@
 import { formatReceiptNo } from "@/lib/fees/receiptNumber";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Search, History, Trash2 } from "lucide-react";
+import { History, ReceiptText, Search, SearchCheck, Trash2 } from "lucide-react";
 import { formatRupee } from "@/lib/formatRupee";
 import { schoolAdminStudentDetailsFeesUrl } from "./studentDetailsNav";
-import { fieldClass } from "../../common/ui";
+import { Alert, EmptyState, Panel, btnClass, fieldClass, fieldLabelClass } from "../../common/ui";
 
 type HistoryEvent = {
   id: string;
@@ -137,70 +137,66 @@ export default function ReceiptLookup() {
   const nothingFound = result && result.payments.length === 0 && result.deleted.length === 0;
 
   return (
-    <section className="rounded-2xl border border-line bg-elev-1 p-4 sm:p-6">
-      <h3 className="text-lg font-semibold">Receipt lookup &amp; payment history</h3>
-      <p className="mt-1 text-sm text-fg-muted">
-        Find a payment from a receipt the parent is holding. This search shows every payment, including pending and
-        failed ones, and payments that were deleted. Search by the receipt number (for example R-000123 or 123) or by the UTR / reference number. Receipt
-        numbers are printed in the day reports; payments recorded before numbering was introduced were numbered in date order.
-      </p>
-
-      <form onSubmit={search} className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
-        <label className="block text-xs text-fg-muted lg:col-span-2">
-          Receipt no., reference / UTR, student name, admission no. or payment id
-          <input
-            className={`${inputClass} mt-1`}
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder="e.g. 074228089717 or ADM/2026/LS33"
-            maxLength={100}
-          />
-        </label>
-        <label className="block text-xs text-fg-muted">
-          Amount (₹)
-          <input
-            className={`${inputClass} mt-1`}
-            value={amount}
-            onChange={(e) => setAmount(e.target.value)}
-            inputMode="decimal"
-            placeholder="e.g. 12550"
-          />
-        </label>
-        <label className="block text-xs text-fg-muted">
-          From date
-          <input type="date" className={`${inputClass} mt-1`} value={from} onChange={(e) => setFrom(e.target.value)} />
-        </label>
-        <label className="block text-xs text-fg-muted">
-          To date
-          <input type="date" className={`${inputClass} mt-1`} value={to} onChange={(e) => setTo(e.target.value)} />
-        </label>
-        <div className="flex gap-2 sm:col-span-2 lg:col-span-5">
-          <button
-            type="submit"
-            disabled={loading}
-            className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-line-strong bg-surface px-4 text-sm font-semibold text-fg transition-colors hover:bg-elev-2 disabled:cursor-not-allowed disabled:opacity-55"
-          >
-            <Search size={16} />
-            {loading ? "Searching…" : "Search"}
-          </button>
-          <button
-            type="button"
-            onClick={clear}
-            className="rounded-xl border border-line px-4 py-2 text-sm text-fg-muted hover:bg-elev-2"
-          >
-            Clear
-          </button>
-        </div>
-      </form>
+    <div className="space-y-5">
+      <Panel
+        title="Find a payment"
+        description="Searches every payment — including pending, failed and deleted ones. Receipt numbers look like R-000123 (or just 123)."
+        icon={SearchCheck}
+      >
+        <form onSubmit={search} className="space-y-3">
+          <label className="block">
+            <span className={fieldLabelClass}>Receipt no., UTR / reference, student name, admission no. or payment ID</span>
+            <span className="relative block">
+              <Search size={18} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-fg-faint" aria-hidden />
+              <input
+                className={`${inputClass} h-12 pl-11 text-base`}
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                placeholder="e.g. R-000123, 074228089717 or ADM/2026/LS33"
+                maxLength={100}
+                autoFocus
+              />
+            </span>
+          </label>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 lg:grid-cols-[1fr_1fr_1fr_auto] lg:items-end">
+            <label className="block">
+              <span className={fieldLabelClass}>Amount (₹)</span>
+              <input
+                className={`${inputClass} tabular-nums`}
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+                inputMode="decimal"
+                placeholder="e.g. 12550"
+              />
+            </label>
+            <label className="block">
+              <span className={fieldLabelClass}>From</span>
+              <input type="date" className={inputClass} value={from} onChange={(e) => setFrom(e.target.value)} />
+            </label>
+            <label className="block">
+              <span className={fieldLabelClass}>To</span>
+              <input type="date" className={inputClass} value={to} onChange={(e) => setTo(e.target.value)} />
+            </label>
+            <div className="flex gap-2 sm:col-span-3 lg:col-span-1">
+              <button type="button" onClick={clear} className={`${btnClass("ghost")} h-11`}>
+                Clear
+              </button>
+              <button type="submit" disabled={loading} className={`${btnClass("primary")} h-11 flex-1 lg:flex-none`}>
+                <Search size={16} />
+                {loading ? "Searching…" : "Search"}
+              </button>
+            </div>
+          </div>
+        </form>
+      </Panel>
 
       {error && (
-        <div role="alert" className="mt-4 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-800 dark:text-red-200">
-          {error}
-        </div>
+        <Alert tone="error">{error}</Alert>
       )}
 
       {nothingFound && (
-        <div className="mt-4 rounded-xl border border-line bg-well p-4 text-sm text-fg-muted">
+        <div className="rounded-2xl border border-line bg-elev-1 px-5 py-4 text-sm text-fg-muted">
+          <p className="mb-1 font-semibold text-fg">No matching payment</p>
           No payment, including deleted ones, matches this search. Check the reference number for typos, or try the
           amount and date on their own. If the parent paid online or by bank transfer, the money may not have reached
           the school account yet.
@@ -208,68 +204,67 @@ export default function ReceiptLookup() {
       )}
 
       {result && result.payments.length > 0 && (
-        <div className="mt-5 space-y-3">
-          <p className="text-sm font-medium text-fg">
+        <div className="space-y-3">
+          <p className="text-sm font-semibold text-fg">
             {result.payments.length} payment{result.payments.length === 1 ? "" : "s"} found
             {result.truncated ? " (showing the most recent; narrow the search to see others)" : ""}
           </p>
           {result.payments.map((p) => {
             const open = Boolean(openHistory[p.id]);
             return (
-              <article key={p.id} className="rounded-xl border border-line bg-well p-4">
+              <article key={p.id} className="rounded-2xl border border-line bg-elev-1 p-5">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="min-w-0">
                     <button
                       type="button"
                       onClick={() => router.push(schoolAdminStudentDetailsFeesUrl(p.student.id))}
-                      className="text-left text-sm font-semibold text-fg underline-offset-2 hover:underline"
+                      className="text-left text-[15px] font-semibold text-fg underline-offset-2 hover:text-primary hover:underline"
                     >
                       {p.student.name ?? "Student"}
                     </button>
-                    <p className="text-xs text-fg-muted">
+                    <p className="mt-0.5 text-xs text-fg-subtle">
+                      <span className="mr-2 inline-flex rounded-md bg-primary/10 px-1.5 py-0.5 font-mono font-semibold text-primary">
+                        {formatReceiptNo(p.receiptNo)}
+                      </span>
                       {p.student.admissionNumber}
                       {p.student.class ? ` · ${p.student.class}` : ""}
                     </p>
                   </div>
                   <div className="text-right">
-                    <p className="text-base font-semibold text-fg">₹{formatRupee(p.amount)}</p>
-                    <span className={`inline-block rounded-full border px-2 py-0.5 text-xs ${statusClass(p.status)}`}>
+                    <p className="text-xl font-semibold tracking-tight text-fg tabular-nums">₹{formatRupee(p.amount)}</p>
+                    <span className={`mt-1 inline-block rounded-full border px-2 py-0.5 text-xs font-medium ${statusClass(p.status)}`}>
                       {p.status}
                     </span>
                   </div>
                 </div>
 
-                <dl className="mt-3 grid grid-cols-1 gap-x-6 gap-y-1 text-xs text-fg-muted sm:grid-cols-2">
-                  <div className="flex gap-2">
-                    <dt className="text-fg-subtle">Receipt no</dt>
-                    <dd>{formatReceiptNo(p.receiptNo)}</dd>
-                  </div>
-                  <div className="flex gap-2">
+                <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-2 border-t border-line pt-3 text-xs text-fg-muted sm:grid-cols-3">
+                  <div>
                     <dt className="text-fg-subtle">Date</dt>
-                    <dd>{fmtDay(p.createdAt)}</dd>
+                    <dd className="mt-0.5 text-fg">{fmtDay(p.createdAt)}</dd>
                   </div>
-                  <div className="flex gap-2">
+                  <div>
                     <dt className="text-fg-subtle">Mode</dt>
-                    <dd>{p.gateway ?? "-"}</dd>
+                    <dd className="mt-0.5 text-fg">{p.gateway ?? "-"}</dd>
                   </div>
-                  <div className="flex gap-2">
+                  <div>
                     <dt className="text-fg-subtle">Reference</dt>
-                    <dd className="break-all">{p.transactionId ?? "-"}</dd>
+                    <dd className="mt-0.5 break-all font-mono text-fg">{p.transactionId ?? "-"}</dd>
                   </div>
-                  <div className="flex gap-2">
+                  <div>
                     <dt className="text-fg-subtle">Collected by</dt>
-                    <dd>{p.collectedByName ?? "-"}</dd>
+                    <dd className="mt-0.5 text-fg">{p.collectedByName ?? "-"}</dd>
                   </div>
                   {p.purpose !== "FEES" && (
-                    <div className="flex gap-2">
+                    <div>
                       <dt className="text-fg-subtle">Purpose</dt>
-                      <dd>{p.purpose}</dd>
+                      <dd className="mt-0.5 text-fg">{p.purpose}</dd>
                     </div>
                   )}
                   {p.refundedTotal > 0 && (
-                    <div className="flex gap-2">
+                    <div>
                       <dt className="text-fg-subtle">Refunded</dt>
-                      <dd>₹{formatRupee(p.refundedTotal)}</dd>
+                      <dd className="mt-0.5 text-fg">₹{formatRupee(p.refundedTotal)}</dd>
                     </div>
                   )}
                 </dl>
@@ -312,14 +307,24 @@ export default function ReceiptLookup() {
         </div>
       )}
 
+      {!result && !loading && !error && (
+        <div className="rounded-2xl border border-dashed border-line">
+          <EmptyState
+            icon={ReceiptText}
+            title="Search for a receipt"
+            description="Type what's printed on the parent's receipt — a receipt number, UTR or the student's name."
+          />
+        </div>
+      )}
+
       {result && result.deleted.length > 0 && (
-        <div className="mt-5 space-y-3">
-          <p className="flex items-center gap-2 text-sm font-medium text-red-700 dark:text-red-300">
+        <div className="space-y-3">
+          <p className="flex items-center gap-2 text-sm font-semibold text-red-700 dark:text-red-300">
             <Trash2 size={15} />
             Deleted payments that match
           </p>
           {result.deleted.map((d) => (
-            <article key={d.auditId} className="rounded-xl border border-red-500/25 bg-red-500/5 p-4 text-xs text-fg-muted">
+            <article key={d.auditId} className="rounded-2xl border border-red-500/25 bg-red-500/5 p-5 text-xs text-fg-muted">
               <p className="text-sm font-semibold text-fg">
                 ₹{d.amount !== null ? formatRupee(d.amount) : "?"}
                 {d.student ? ` · ${d.student.name ?? "Student"} (${d.student.admissionNumber})` : ""}
@@ -342,6 +347,6 @@ export default function ReceiptLookup() {
           ))}
         </div>
       )}
-    </section>
+    </div>
   );
 }

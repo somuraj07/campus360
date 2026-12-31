@@ -2,24 +2,31 @@
 
 import { useEffect, useState } from "react";
 import { useSession } from "next-auth/react";
-import { SaPage, SaPageHeader, Alert } from "../../common/ui";
+import { Alert } from "../../common/ui";
+import { DiaryPage, DiaryHeader, StudentIdCard } from "../kit/diary";
 import ParentHomeStats from "./ParentHomeStats";
 import { BirthdayCard } from "../../common/BirthdayCard";
 import ParentHomeCircularsSection from "./ParentHomeCircularsSection";
-import ParentHomeUpdatesSection from "./ParentHomeUpdatesSection";
+import ParentHomeUpdatesSection, { ParentHomeEventsPanel } from "./ParentHomeUpdatesSection";
 import { ParentHomeData } from "./types";
 import ParentTimellyLoader from "../ParentTimellyLoader";
+import { useParentT, type MsgKey } from "@/app/_components/i18n/parent/ParentI18n";
 import {
   loadParentDashboard,
+  peekParentBootstrap,
   peekParentDashboard,
+  warmParentPortalBootstrap,
+  type ParentBootstrapPayload,
   type ParentDashboardPayload,
 } from "@/lib/parent/loadParentPortal";
+import { useSchoolBrand } from "@/app/_components/context/SchoolBrandContext";
+import { currentAcademicYearLabel } from "@/lib/school/resolveSchoolBrand";
 
-function getGreeting() {
+function greetingKey(): MsgKey {
   const hour = new Date().getHours();
-  if (hour < 12) return "Good Morning";
-  if (hour < 17) return "Good Afternoon";
-  return "Good Evening";
+  if (hour < 12) return "home.greeting.morning";
+  if (hour < 17) return "home.greeting.afternoon";
+  return "home.greeting.evening";
 }
 
 function mapAverageToGrade(avg: number) {
@@ -67,6 +74,7 @@ function initialState(): ParentHomeData {
 
 export default function ParentHomeTab() {
   const { data: session } = useSession();
+  const { t, locale } = useParentT();
   const studentId = session?.user?.studentId ?? null;
   const [data, setData] = useState<ParentHomeData>(() => {
     const peeked = peekParentDashboard(null);
@@ -74,6 +82,24 @@ export default function ParentHomeTab() {
   });
   const [loading, setLoading] = useState(() => !peekParentDashboard(null));
   const [error, setError] = useState<string | null>(null);
+  const brand = useSchoolBrand();
+  // The ID card's details (class, roll, admission no.) ride along with the portal bootstrap.
+  const [boot, setBoot] = useState<ParentBootstrapPayload | null>(() => peekParentBootstrap(null));
+
+  useEffect(() => {
+    if (!studentId) return;
+    let active = true;
+    const peeked = peekParentBootstrap(studentId);
+    if (peeked) setBoot(peeked);
+    warmParentPortalBootstrap(studentId)
+      .then((b) => {
+        if (active && b) setBoot(b);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [studentId]);
 
   useEffect(() => {
     if (!studentId) {
@@ -122,33 +148,55 @@ export default function ParentHomeTab() {
 
   if (error) {
     return (
-      <Alert tone="error">{error}</Alert>
+      <Alert tone="error">{t("common.loadFailed")}</Alert>
     );
   }
 
+  const idStudent = boot?.profile?.student;
+
   return (
-    <SaPage>
-      <SaPageHeader
-        eyebrow={new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}
-        title={getGreeting()}
-        description={`Here's what's happening with ${data.studentName}.`}
+    <DiaryPage>
+      <DiaryHeader
+        eyebrow={new Date().toLocaleDateString(locale, { weekday: "long", day: "numeric", month: "long" })}
+        title={t(greetingKey())}
+        description={t("home.howDoing", { name: data.studentName })}
       />
 
-      <ParentHomeStats
-        attendancePct={data.attendancePct}
-        presentDays={data.presentDays}
-        totalAttendanceDays={data.totalAttendanceDays}
-        homeworkSubmitted={data.homeworkSubmitted}
-        homeworkTotal={data.homeworkTotal}
-        averageMarksPct={data.averageMarksPct}
-        gradeLabel={data.gradeLabel}
-        feePendingAmount={data.feePendingAmount}
-      />
+      <div className="grid grid-cols-1 items-stretch gap-5 lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)] lg:gap-8">
+        <StudentIdCard
+          className="mx-auto lg:mx-0"
+          name={idStudent?.name || data.studentName}
+          photoUrl={idStudent?.photoUrl ?? boot?.analytics?.student?.photoUrl}
+          classLabel={idStudent?.class?.displayName}
+          rollNo={idStudent?.rollNo}
+          admissionNo={idStudent?.admissionNumber}
+          academicYear={currentAcademicYearLabel()}
+          schoolName={brand.name || idStudent?.schoolName || boot?.analytics?.student?.schoolName}
+          logoUrl={brand.logoUrl}
+        />
+        <ParentHomeStats
+          className="h-full"
+          attendancePct={data.attendancePct}
+          presentDays={data.presentDays}
+          totalAttendanceDays={data.totalAttendanceDays}
+          homeworkSubmitted={data.homeworkSubmitted}
+          homeworkTotal={data.homeworkTotal}
+          averageMarksPct={data.averageMarksPct}
+          gradeLabel={data.gradeLabel}
+          feePendingAmount={data.feePendingAmount}
+        />
+      </div>
 
       <BirthdayCard />
 
-      <ParentHomeCircularsSection circulars={data.circulars} />
-      <ParentHomeUpdatesSection feeds={data.feeds} events={data.events} />
-    </SaPage>
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 lg:gap-8">
+        <div className="lg:col-span-2">
+          <ParentHomeCircularsSection circulars={data.circulars} />
+        </div>
+        <ParentHomeEventsPanel events={data.events} />
+      </div>
+
+      <ParentHomeUpdatesSection feeds={data.feeds} />
+    </DiaryPage>
   );
 }

@@ -23,39 +23,25 @@ export interface Certificate {
   };
 }
 
+/** Values the API accepts; labels come from the `ct.<VALUE>` translation keys. */
 export const certificateTypes = [
-  { value: "TRANSFER", label: "Transfer Certificate (TC)" },
-  { value: "BONAFIDE", label: "Bonafide Certificate" },
-  { value: "CHARACTER", label: "Character Certificate" },
-  { value: "CONDUCT", label: "Conduct Certificate" },
-  { value: "MIGRATION", label: "Migration Certificate" },
-  { value: "LEAVING", label: "Leaving Certificate" },
-  { value: "PROVISIONAL", label: "Provisional Certificate" },
-  { value: "ATTENDANCE", label: "Attendance Certificate" },
-  { value: "MEDICAL", label: "Medical Certificate" },
-  { value: "SPORTS", label: "Sports Certificate" },
-  { value: "ACHIEVEMENT", label: "Achievement Certificate" },
-  { value: "OTHER", label: "Other" },
-];
+  "TRANSFER",
+  "BONAFIDE",
+  "CHARACTER",
+  "CONDUCT",
+  "MIGRATION",
+  "LEAVING",
+  "PROVISIONAL",
+  "ATTENDANCE",
+  "MEDICAL",
+  "SPORTS",
+  "ACHIEVEMENT",
+  "OTHER",
+] as const;
 
-export function formatDate(iso: string | null | undefined) {
-  if (!iso) return "-";
+export function formatDate(iso: string | null | undefined, locale = "en-IN") {
+  if (!iso) return "—";
   const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return "-";
-  return d.toLocaleDateString();
-}
-
-export function daysSince(iso: string | null | undefined) {
-  if (!iso) return 0;
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return 0;
-  const diffMs = Date.now() - d.getTime();
-  return Math.max(0, Math.floor(diffMs / (1000 * 60 * 60 * 24)));
-}
-
-export function addDays(iso: string, days: number) {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return null;
-  d.setDate(d.getDate() + days);
-  return d.toISOString();
+  if (Number.isNaN(d.getTime())) return "—";
+  return d.toLocaleDateString(locale, { day: "numeric", month: "short", year: "numeric" });
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { Award } from "lucide-react";
+import { Alert } from "../../common/ui";
 import SuccessPopup from "./SuccessPopup";
 import type { HubEvent } from "./shared";
 import { useCreateHubState } from "./shared";
@@ -45,27 +46,25 @@ export default function CreateHub({ events }: CreateHubProps) {
   } = useCreateHubState({ events });
 
   return (
-    <section className="rounded-3xl border border-line bg-elev-1 p-4 sm:p-5 md:p-6 lg:p-8 shadow-card">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-4">
-        <div className="flex items-start gap-3">
-          <div className="h-11 w-11 rounded-xl bg-elev-2 flex items-center justify-center text-primary shrink-0">
-            <Award size={24} />
-          </div>
-          <div className="min-w-0">
-            <h3 className="text-base sm:text-lg md:text-xl font-semibold text-fg">
-              Certificate Hub
-            </h3>
-            <p className="text-xs sm:text-sm text-fg-muted mt-0.5">
-              Select a workshop, attach certificate, choose name position, then
-              assign to enrolled students
-            </p>
-          </div>
+    <section className="rounded-2xl border border-line bg-elev-1 p-5 sm:p-6">
+      <div className="flex items-start gap-3">
+        <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+          <Award size={16} />
+        </span>
+        <div className="min-w-0">
+          <h2 className="text-[15px] font-semibold text-fg">Issue certificates</h2>
+          <ol className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-fg-subtle">
+            <li><span className="font-semibold text-fg">1</span> Pick an event</li>
+            <li><span className="font-semibold text-fg">2</span> Upload the certificate design</li>
+            <li><span className="font-semibold text-fg">3</span> Click where the name goes</li>
+            <li><span className="font-semibold text-fg">4</span> Choose students and assign</li>
+          </ol>
         </div>
       </div>
 
       {error && (
-        <div className="mt-4 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-700 dark:text-red-300">
-          {error}
+        <div className="mt-4">
+          <Alert tone="error">{error}</Alert>
         </div>
       )}
 

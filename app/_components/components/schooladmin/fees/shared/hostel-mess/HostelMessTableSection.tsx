@@ -1,7 +1,7 @@
 import { Search } from "lucide-react";
 import type { Class, ExtraFee } from "../../types";
 import { classLabel, existingMessAmountForClass } from "./hostelMessFeesUtils";
-import { fieldClass, fieldLabelClass } from "../../../../common/ui";
+import { btnClass, fieldClass, fieldLabelClass } from "../../../../common/ui";
 
 const inputClass = fieldClass;
 
@@ -74,7 +74,7 @@ export function HostelMessTableSection({
           type="button"
           onClick={applyFillAllToTable}
           disabled={tableSaving || sortedClasses.length === 0}
-          className="min-h-[42px] rounded-xl border border-line bg-elev-2 px-4 text-sm font-semibold text-fg hover:bg-elev-3 disabled:opacity-50"
+          className={`${btnClass("secondary")} h-11`}
         >
           Apply to all
         </button>

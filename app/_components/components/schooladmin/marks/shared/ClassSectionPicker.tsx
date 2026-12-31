@@ -24,10 +24,9 @@ export function ClassSectionPicker({
   return (
     <div>
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
-        <label className="text-xs font-medium text-fg-muted">
-          {selectMode === "class" ? "CLASSES" : "SECTIONS"}{" "}
-          <span className="text-primary">({selectedKeys.size} selected)</span>
-        </label>
+        <p className="text-xs text-fg-subtle">
+          <span className="font-semibold text-fg tabular-nums">{selectedKeys.size}</span> selected
+        </p>
         <div className="flex items-center gap-2">
           <div className="relative flex-1 sm:w-56">
             <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-fg-subtle" />
@@ -35,13 +34,13 @@ export function ClassSectionPicker({
               value={classSearch}
               onChange={(e) => onClassSearchChange(e.target.value)}
               placeholder={selectMode === "class" ? "Search class…" : "Search section…"}
-              className="w-full pl-9 pr-3 py-2 bg-well border border-line rounded-xl text-sm text-fg outline-none focus:border-primary/50"
+              className="h-9 w-full rounded-lg border border-line-strong bg-surface pl-9 pr-3 text-sm text-fg outline-none focus:border-primary focus:ring-4 focus:ring-primary/10"
             />
           </div>
           <button
             type="button"
             onClick={onSelectAllVisible}
-            className="px-3 py-2 rounded-xl text-xs font-bold border border-line bg-elev-1 hover:bg-elev-3 text-fg whitespace-nowrap"
+            className="h-9 whitespace-nowrap rounded-lg border border-line-strong bg-surface px-3 text-xs font-semibold text-fg hover:bg-elev-2"
           >
             {allVisibleSelected ? "Clear visible" : "Select all visible"}
           </button>
@@ -63,8 +62,8 @@ export function ClassSectionPicker({
                 onClick={() => onToggleKey(o.key)}
                 className={`flex items-center gap-2 px-3 py-2.5 rounded-xl text-left text-sm border transition ${
                   on
-                    ? "bg-primary/15 border-primary/40 text-primary"
-                    : "bg-well border-line text-fg-muted hover:border-line-strong"
+                    ? "border-primary bg-primary/[0.06] text-fg"
+                    : "border-line bg-surface text-fg-muted hover:border-line-strong hover:text-fg"
                 }`}
               >
                 <span

@@ -1,15 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { useSession } from "next-auth/react";
-import type { LucideIcon } from "lucide-react";
-import { CalendarDays, CheckCircle2, Clock3, XCircle } from "lucide-react";
 import {
   buildCalendarCells,
   buildDailyStatus,
   firstDayOfMonth,
-  formatPercent,
-  formatTrend,
   fromDateKey,
+  getMonthSummary,
   normalizeStatus,
   parseApiDateKey,
   toDateKey,
@@ -21,19 +18,6 @@ import { fetchParentAttendance, peekParentPortalAny } from "@/lib/parent/loadPar
 import { downloadParentPortalPdf } from "@/lib/parent/downloadParentPortalPdf";
 import { currentAcademicYearLabel, resolveSchoolBrand, type SchoolBrand } from "@/lib/school/resolveSchoolBrand";
 import type { AttendanceReportData } from "../../../pdf/AttendanceReportTemplate";
-
-export type StatCardConfig = {
-  key: string;
-  title: string;
-  value: string | number;
-  footer: string;
-  badge: string;
-  badgeClass: string;
-  icon: LucideIcon;
-  iconClass: string;
-  iconBoxClass: string;
-  valueClass: string;
-};
 
 export function useParentAttendanceState() {
   const { data: session } = useSession();
@@ -68,7 +52,7 @@ export function useParentAttendanceState() {
   const [dailyStatus, setDailyStatus] = useState<Record<string, "PRESENT" | "ABSENT" | "LATE" | "HOLIDAY">>(() =>
     initialPeek?.attendances?.length ? buildDailyStatus(initialPeek.attendances) : {}
   );
-  const [studentName, setStudentName] = useState("your child");
+  const [studentName, setStudentName] = useState("");
   const [studentClassLabel, setStudentClassLabel] = useState("");
   const [schoolName, setSchoolName] = useState(sessionSchoolName || "");
   const [loading, setLoading] = useState(!initialPeek?.attendances?.length);
@@ -175,9 +159,7 @@ export function useParentAttendanceState() {
   }, [dailyStatus, monthCursor, selectedDateKey]);
 
   const academicYearSummary = useMemo(() => {
-    const { startDate, endDate, startYear } = getAcademicYearRange();
-    const previousAyStartDate = `${startYear - 1}-04-01`;
-    const previousAyEndDate = `${startYear}-03-31`;
+    const { startDate, endDate } = getAcademicYearRange();
 
     const summarizeRange = (rangeStart: string, rangeEnd: string) => {
       const start = new Date(rangeStart);
@@ -199,69 +181,11 @@ export function useParentAttendanceState() {
       return { present, absent, late, total, presentRate };
     };
 
-    const current = summarizeRange(startDate, endDate);
-    const previous = summarizeRange(previousAyStartDate, previousAyEndDate);
-    const presentRateDelta = current.presentRate - previous.presentRate;
-
-    return { ...current, presentRateDelta };
+    return summarizeRange(startDate, endDate);
   }, [dailyStatus]);
 
-  const statCards = useMemo<StatCardConfig[]>(
-    () => [
-      {
-        key: "present-rate",
-        title: "Present Rate",
-        value: formatPercent(academicYearSummary.presentRate),
-        footer: `${academicYearSummary.present} days present`,
-        badge: formatTrend(academicYearSummary.presentRateDelta),
-        badgeClass:
-          academicYearSummary.presentRateDelta >= 0
-            ? "px-2 py-1 bg-primary/20 text-primary text-xs font-semibold rounded-full border border-primary/30"
-            : "px-2 py-1 bg-red-500/20 text-red-700 dark:text-red-400 text-xs font-semibold rounded-full border border-red-500/30",
-        icon: CheckCircle2,
-        iconClass: "text-primary",
-        iconBoxClass: "bg-primary/15 border-primary/20",
-        valueClass: "text-2xl font-bold text-fg mb-1",
-      },
-      {
-        key: "absent",
-        title: "Absent",
-        value: academicYearSummary.absent,
-        footer: "Days missed",
-        badge: "Alert",
-        badgeClass: "px-2 py-1 bg-red-500/20 text-red-700 dark:text-red-400 text-xs font-semibold rounded-full border border-red-500/30",
-        icon: XCircle,
-        iconClass: "text-red-700 dark:text-red-300",
-        iconBoxClass: "p-2 bg-red-500/10 rounded-lg",
-        valueClass: "text-2xl font-bold text-red-600 dark:text-red-500 mb-1",
-      },
-      {
-        key: "late",
-        title: "Late Arrivals",
-        value: academicYearSummary.late,
-        footer: "Academic year",
-        badge: "Track",
-        badgeClass: "px-2 py-1 bg-elev-1 text-fg-muted text-xs font-semibold rounded-full border border-line",
-        icon: Clock3,
-        iconClass: "text-orange-700 dark:text-orange-300",
-        iconBoxClass: "text-2xl font-bold text-orange-600 dark:text-orange-500 mb-1",
-        valueClass: "text-orange-700 dark:text-orange-300",
-      },
-      {
-        key: "total",
-        title: "Total Days",
-        value: academicYearSummary.total,
-        footer: "School days",
-        badge: "Total",
-        badgeClass: "px-2 py-1 bg-elev-1 text-fg-muted text-xs font-semibold rounded-full border border-line",
-        icon: CalendarDays,
-        iconClass: "text-primary",
-        iconBoxClass: "bg-primary/15 border-primary/20",
-        valueClass: "text-2xl font-bold text-fg mb-1",
-      },
-    ],
-    [academicYearSummary]
-  );
+  const monthSummary = useMemo(() => getMonthSummary(dailyStatus, monthCursor), [dailyStatus, monthCursor]);
+
   const calendarCells = useMemo(
     () => buildCalendarCells(monthCursor, selectedDateKey, dailyStatus),
     [dailyStatus, monthCursor, selectedDateKey]
@@ -280,7 +204,7 @@ export function useParentAttendanceState() {
   const selectedDayLabel = useMemo(() => {
     const date = fromDateKey(selectedDateKey);
     return date
-      ? date.toLocaleDateString("en-US", {
+      ? date.toLocaleDateString("en-IN", {
         weekday: "long",
         day: "numeric",
         month: "long",
@@ -298,15 +222,15 @@ export function useParentAttendanceState() {
   );
 
   const headerSubtitle = studentClassLabel
-    ? `Track ${studentName}'s attendance record (${studentClassLabel})`
-    : `Track ${studentName}'s attendance record`;
+    ? `${studentName} · Class ${studentClassLabel} · academic year ${currentAcademicYearLabel()}`
+    : `${studentName} · academic year ${currentAcademicYearLabel()}`;
 
   const reportData: AttendanceReportData = useMemo(
     () => ({
       schoolName: schoolBrand?.name || schoolName,
       schoolLogo: schoolBrand?.logo,
       schoolAddress: schoolBrand?.address,
-      studentName,
+      studentName: studentName || "Student",
       studentClass: studentClassLabel,
       academicYear: currentAcademicYearLabel(),
       dateGenerated: new Date(),
@@ -326,7 +250,7 @@ export function useParentAttendanceState() {
     try {
       await downloadParentPortalPdf({
         ref: reportRef,
-        filename: `Attendance_Report_${studentName.replace(/\s+/g, "_")}.pdf`,
+        filename: `Attendance_Report_${(studentName || "student").replace(/\s+/g, "_")}.pdf`,
         beforeCapture: (brand) => {
           flushSync(() => {
             setPdfReportData({
@@ -353,13 +277,16 @@ export function useParentAttendanceState() {
     setMonthCursor,
     selectedDateKey,
     setSelectedDateKey,
+    studentName,
+    studentClassLabel,
     loading,
     error,
     loadAttendance,
     generatingPdf,
     handleDownloadReport,
     headerSubtitle,
-    statCards,
+    academicYearSummary,
+    monthSummary,
     calendarCells,
     selectedDayStatus,
     selectedDayLabel,

@@ -1,6 +1,7 @@
 "use client";
 
-import { Download } from "lucide-react";
+import { ChevronDown, Coins, Download, Pencil, Plus } from "lucide-react";
+import { Panel, Segmented, btnClass, fieldClass } from "../../common/ui";
 import { usePettyCashState, PettyCashForm, PettyCashTable, type FilterType } from "./shared/petty-cash";
 
 export default function PettyCashSection() {
@@ -39,133 +40,146 @@ export default function PettyCashSection() {
   } = usePettyCashState();
 
   return (
-    <section className="rounded-2xl border border-line bg-elev-1 p-4 sm:p-6">
-      <h3 className="text-lg font-semibold">Petty Cash</h3>
-      <p className="mt-1 text-sm text-fg-muted">
-        Store school expense records with Date, Head of Account, Description, Voucher No, and Cash/Online type.
-      </p>
+    <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[380px_minmax(0,1fr)]">
+      <Panel
+        title={editingId ? "Edit expense" : "Add expense"}
+        description="Date, head of account, voucher type and amount"
+        icon={editingId ? Pencil : Plus}
+        className="xl:sticky xl:top-16"
+      >
+        <PettyCashForm
+          form={form}
+          onFormChange={setForm}
+          saving={saving}
+          editingId={editingId}
+          onSubmit={() => void submit()}
+          onResetForm={resetForm}
+        />
+      </Panel>
 
-      <PettyCashForm
-        form={form}
-        onFormChange={setForm}
-        saving={saving}
-        editingId={editingId}
-        onSubmit={() => void submit()}
-        onResetForm={resetForm}
-      />
+      <Panel
+        title="Expenses"
+        description={`${filteredExpenses.length.toLocaleString("en-IN")} record${filteredExpenses.length === 1 ? "" : "s"}`}
+        icon={Coins}
+        bodyClassName="p-0"
+        actions={
+          <div className="relative">
+            <button type="button" onClick={() => setExportOpen((prev) => !prev)} className={btnClass("secondary", "sm")}>
+              <Download size={14} />
+              Export
+              <ChevronDown size={14} />
+            </button>
+            {exportOpen ? (
+              <div className="absolute right-0 z-20 mt-2 min-w-[160px] overflow-hidden rounded-xl border border-line bg-surface py-1 shadow-pop">
+                {(
+                  [
+                    ["pdf", "PDF"],
+                    ["excel", "Excel"],
+                    ["csv", "CSV"],
+                  ] as const
+                ).map(([fmt, label]) => (
+                  <button
+                    key={fmt}
+                    type="button"
+                    onClick={() => void handleExport(fmt)}
+                    className="block w-full px-3 py-2 text-left text-sm text-fg hover:bg-elev-2"
+                  >
+                    Export as {label}
+                  </button>
+                ))}
+              </div>
+            ) : null}
+          </div>
+        }
+      >
+        {/* Totals */}
+        <dl className="grid grid-cols-2 divide-x divide-line border-b border-line">
+          <div className="px-5 py-4">
+            <dt className="text-xs text-fg-subtle">Total for selected period</dt>
+            <dd className="mt-1 text-2xl font-semibold tracking-tight text-fg tabular-nums">
+              ₹{filteredTotalAmount.toLocaleString("en-IN")}
+            </dd>
+          </div>
+          <div className="px-5 py-4">
+            <dt className="text-xs text-fg-subtle">All time</dt>
+            <dd className="mt-1 text-2xl font-semibold tracking-tight text-fg-muted tabular-nums">
+              ₹{totalAmount.toLocaleString("en-IN")}
+            </dd>
+          </div>
+        </dl>
 
-      <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-well p-3 text-sm">
-        <div>
-          <span className="text-fg-muted">Filtered Total:</span>{" "}
-          <span className="font-semibold text-fg">INR {filteredTotalAmount.toLocaleString()}</span>
-          <span className="mx-2 text-fg-faint">|</span>
-          <span className="text-fg-muted">All Time:</span>{" "}
-          <span className="font-semibold text-fg">INR {totalAmount.toLocaleString()}</span>
-        </div>
-        <div className="relative">
-          <button
-            type="button"
-            onClick={() => setExportOpen((prev) => !prev)}
-            className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-line-strong bg-surface px-4 text-sm font-semibold text-fg transition-colors hover:bg-elev-2 disabled:cursor-not-allowed disabled:opacity-55"
-          >
-            <Download size={16} />
-            Export
-          </button>
-          {exportOpen ? (
-            <div className="absolute right-0 z-20 mt-2 min-w-[160px] overflow-hidden rounded-xl border border-line bg-elev-2 shadow-pop">
-              <button
-                type="button"
-                onClick={() => void handleExport("pdf")}
-                className="block w-full px-3 py-2 text-left text-sm text-fg hover:bg-elev-3"
-              >
-                Export as PDF
-              </button>
-              <button
-                type="button"
-                onClick={() => void handleExport("excel")}
-                className="block w-full px-3 py-2 text-left text-sm text-fg hover:bg-elev-3"
-              >
-                Export as Excel
-              </button>
-              <button
-                type="button"
-                onClick={() => void handleExport("csv")}
-                className="block w-full px-3 py-2 text-left text-sm text-fg hover:bg-elev-3"
-              >
-                Export as CSV
-              </button>
+        {/* Period filter */}
+        <div className="flex flex-col gap-3 border-b border-line px-5 py-3 sm:flex-row sm:flex-wrap sm:items-center">
+          <Segmented<FilterType>
+            value={filterType}
+            onChange={setFilterType}
+            options={[
+              { value: "ALL", label: "All" },
+              { value: "DAY", label: "Day" },
+              { value: "WEEK", label: "Week" },
+              { value: "MONTH", label: "Month" },
+              { value: "RANGE", label: "Range" },
+            ]}
+          />
+          {filterType === "DAY" ? (
+            <input
+              type="date"
+              value={filterDay}
+              onChange={(e) => setFilterDay(e.target.value)}
+              aria-label="Day"
+              className={`${fieldClass} h-10 sm:w-auto`}
+            />
+          ) : null}
+          {filterType === "WEEK" ? (
+            <input
+              type="week"
+              value={filterWeek}
+              onChange={(e) => setFilterWeek(e.target.value)}
+              aria-label="Week"
+              className={`${fieldClass} h-10 sm:w-auto`}
+            />
+          ) : null}
+          {filterType === "MONTH" ? (
+            <input
+              type="month"
+              value={filterMonth}
+              onChange={(e) => setFilterMonth(e.target.value)}
+              aria-label="Month"
+              className={`${fieldClass} h-10 sm:w-auto`}
+            />
+          ) : null}
+          {filterType === "RANGE" ? (
+            <div className="flex items-center gap-2">
+              <input
+                type="date"
+                value={fromDate}
+                onChange={(e) => setFromDate(e.target.value)}
+                aria-label="From date"
+                className={`${fieldClass} h-10 sm:w-auto`}
+              />
+              <span className="text-xs text-fg-subtle">to</span>
+              <input
+                type="date"
+                value={toDate}
+                onChange={(e) => setToDate(e.target.value)}
+                aria-label="To date"
+                className={`${fieldClass} h-10 sm:w-auto`}
+              />
             </div>
           ) : null}
         </div>
-      </div>
 
-      <div className="mt-3 grid grid-cols-1 gap-2 rounded-xl border border-line bg-well p-3 md:grid-cols-5">
-        <select
-          value={filterType}
-          onChange={(e) => setFilterType(e.target.value as FilterType)}
-          className="h-10 rounded-lg border px-3 border-line-strong bg-surface text-sm text-fg placeholder:text-fg-faint transition focus:border-primary focus:outline-none focus:ring-4 focus:ring-primary/10"
-        >
-          <option value="ALL">All</option>
-          <option value="DAY">Day</option>
-          <option value="WEEK">Week</option>
-          <option value="MONTH">Month</option>
-          <option value="RANGE">Date Range</option>
-        </select>
-        {filterType === "DAY" ? (
-          <input
-            type="date"
-            value={filterDay}
-            onChange={(e) => setFilterDay(e.target.value)}
-            className="h-10 rounded-lg border px-3 border-line-strong bg-surface text-sm text-fg placeholder:text-fg-faint transition focus:border-primary focus:outline-none focus:ring-4 focus:ring-primary/10"
-          />
-        ) : null}
-        {filterType === "WEEK" ? (
-          <input
-            type="week"
-            value={filterWeek}
-            onChange={(e) => setFilterWeek(e.target.value)}
-            className="h-10 rounded-lg border px-3 border-line-strong bg-surface text-sm text-fg placeholder:text-fg-faint transition focus:border-primary focus:outline-none focus:ring-4 focus:ring-primary/10"
-          />
-        ) : null}
-        {filterType === "MONTH" ? (
-          <input
-            type="month"
-            value={filterMonth}
-            onChange={(e) => setFilterMonth(e.target.value)}
-            className="h-10 rounded-lg border px-3 border-line-strong bg-surface text-sm text-fg placeholder:text-fg-faint transition focus:border-primary focus:outline-none focus:ring-4 focus:ring-primary/10"
-          />
-        ) : null}
-        {filterType === "RANGE" ? (
-          <>
-            <input
-              type="date"
-              value={fromDate}
-              onChange={(e) => setFromDate(e.target.value)}
-              className="h-10 rounded-lg border px-3 border-line-strong bg-surface text-sm text-fg placeholder:text-fg-faint transition focus:border-primary focus:outline-none focus:ring-4 focus:ring-primary/10"
-            />
-            <input
-              type="date"
-              value={toDate}
-              onChange={(e) => setToDate(e.target.value)}
-              className="h-10 rounded-lg border px-3 border-line-strong bg-surface text-sm text-fg placeholder:text-fg-faint transition focus:border-primary focus:outline-none focus:ring-4 focus:ring-primary/10"
-            />
-          </>
-        ) : null}
-        <div className="flex items-center justify-end text-xs text-fg-muted md:col-span-2">
-          Showing {filteredExpenses.length} record(s)
-        </div>
-      </div>
-
-      <PettyCashTable
-        loading={loading}
-        filteredExpenses={filteredExpenses}
-        paginatedExpenses={paginatedExpenses}
-        onEdit={onEdit}
-        onDelete={(row) => void onDelete(row)}
-        page={page}
-        totalPages={totalPages}
-        onPageChange={setPage}
-      />
-    </section>
+        <PettyCashTable
+          loading={loading}
+          filteredExpenses={filteredExpenses}
+          paginatedExpenses={paginatedExpenses}
+          onEdit={onEdit}
+          onDelete={(row) => void onDelete(row)}
+          page={page}
+          totalPages={totalPages}
+          onPageChange={setPage}
+        />
+      </Panel>
+    </div>
   );
 }

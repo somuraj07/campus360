@@ -59,7 +59,7 @@ export default function CreateEventForm({
   } = useCreateEventFormState({ onCancel, onCreated, initialEvent });
 
   return (
-    <section className={`border border-primary/30 rounded-2xl p-4 sm:p-5 shadow-card relative overflow-hidden animate-fadeIn ${className ?? "bg-surface"} `}>
+    <section className={`relative overflow-hidden rounded-2xl border border-line p-5 sm:p-6 ${className ?? "bg-elev-1"}`}>
       <SuccessPopup
         open={showSuccess}
         title={successTitle}
@@ -71,13 +71,11 @@ export default function CreateEventForm({
       />
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <span className="h-10 w-10 rounded-xl text-primary flex items-center justify-center">
-            <SquarePen size={20} />
+          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
+            <SquarePen size={16} />
           </span>
           <div>
-            <h3 className="text-lg sm:text-xl font-semibold text-fg">
-              {isEditing ? "Edit Event" : "Create New Event"}
-            </h3>
+            <h2 className="text-[15px] font-semibold text-fg">{isEditing ? "Edit event" : "New event"}</h2>
             <p className="text-xs sm:text-sm text-fg-subtle">
               {isEditing
                 ? "Update event details, schedule, and media"
@@ -89,7 +87,7 @@ export default function CreateEventForm({
           <button
             type="button"
             onClick={onCancel}
-            className="text-fg-muted hover:text-fg cursor-pointer"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-fg-subtle hover:bg-elev-2 hover:text-fg"
             aria-label="Close"
           >
             <X size={18} />

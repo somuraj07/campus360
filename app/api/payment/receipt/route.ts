@@ -69,7 +69,8 @@ export async function GET(req: Request) {
       paymentId: payment.id,
       receiptNo: payment.receiptNo ?? null,
       orderId: payment.transactionId || orderId,
-      transactionId: payment.hyperpgTxnId || payment.transactionId || payment.id,
+      // The bank's UTR for a UPI payment; the old gateway's txn id for payments made before the switch.
+      transactionId: payment.upiUtr || payment.hyperpgTxnId || payment.transactionId || payment.id,
       amount: payment.amount,
       currency: "INR",
       status: payment.status,

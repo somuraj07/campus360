@@ -80,10 +80,10 @@ enum TeacherAuditCategory {
 }
 
 model User {
-  id       String  @id @default(cuid())
-  name     String?
-  email    String?
-  password String? // hashed
+  id               String  @id @default(cuid())
+  name             String?
+  email            String?
+  password         String? // hashed
   // Saved result of checking `password` against the DOB default (key:match); see lib/students/studentDefaultPassword.ts
   dobPasswordCheck String?
 
@@ -94,32 +94,32 @@ model User {
   school          School?  @relation(fields: [schoolId], references: [id])
 
   // Teacher-specific fields
-  mobile            String? // teacher mobile
-  photoUrl          String?
+  mobile                String? // teacher mobile
+  photoUrl              String?
   // Privacy-policy / parental-consent acknowledgement (see lib/consent.ts)
   privacyConsentVersion String?
   privacyConsentAt      DateTime?
-  language          String?          @default("English")
-  teacherId         String? // e.g. TCH001
-  subject           String? // e.g. Mathematics (primary/legacy)
-  subjects          String[]         @default([]) // multiple subjects e.g. Mathematics, Physics
-  qualification     String? // e.g. M.Sc, B.Ed
-  experience        String? // e.g. 5 Years
-  joiningDate       DateTime?        @db.Date
-  teacherStatus     String?          @default("Active") // Active, Inactive
-  address           String?          @db.Text
-  leaveAprrover     Boolean          @default(false)
+  language              String?          @default("English")
+  teacherId             String? // e.g. TCH001
+  subject               String? // e.g. Mathematics (primary/legacy)
+  subjects              String[]         @default([]) // multiple subjects e.g. Mathematics, Physics
+  qualification         String? // e.g. M.Sc, B.Ed
+  experience            String? // e.g. 5 Years
+  joiningDate           DateTime?        @db.Date
+  teacherStatus         String?          @default("Active") // Active, Inactive
+  address               String?          @db.Text
+  leaveAprrover         Boolean          @default(false)
   /**
    * Classes this teacher teaches (marks/homework) — independent of Class.teacherId (class teacher).
    */
-  teachingClassIds  String[]         @default([])
-  assignedClasses   Class[]          @relation("TeacherClass")
-  attendances       Attendance[]     @relation("TeacherAttendance")
-  marks             Mark[]           @relation("TeacherMarks")
-  events            Event[]
-  homeworks         Homework[]       @relation("HomeworkCreator")
-  timetableEntries  TimetableEntry[] @relation("TimetableEntryTeacher")
-  timetablesCreated Timetable[]      @relation("TimetableCreator")
+  teachingClassIds      String[]         @default([])
+  assignedClasses       Class[]          @relation("TeacherClass")
+  attendances           Attendance[]     @relation("TeacherAttendance")
+  marks                 Mark[]           @relation("TeacherMarks")
+  events                Event[]
+  homeworks             Homework[]       @relation("HomeworkCreator")
+  timetableEntries      TimetableEntry[] @relation("TimetableEntryTeacher")
+  timetablesCreated     Timetable[]      @relation("TimetableCreator")
 
   // Student-specific fields
   student Student?
@@ -149,7 +149,8 @@ model User {
   dailyAttendances      TeacherDailyAttendance[] @relation("TeacherDailyAttendanceTeacher")
 
   // Notifications
-  notifications Notification[]
+  notifications     Notification[]
+  pushSubscriptions PushSubscription[]
 
   // Teacher Audit
   auditRecords TeacherAuditRecord[] @relation("TeacherAuditTeacher")
@@ -187,6 +188,22 @@ model Notification {
   @@index([userId, isRead])
   @@index([userId, type])
   @@index([createdAt])
+}
+
+/// A browser/device that asked for push notifications (Web Push). User-scoped, not school data:
+/// rows are only ever read/written for the signed-in user, or by the server when it sends a push.
+model PushSubscription {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  endpoint   String   @unique
+  p256dh     String
+  auth       String
+  userAgent  String?
+  createdAt  DateTime @default(now())
+  lastUsedAt DateTime @default(now())
+
+  @@index([userId])
 }
 
 model TeacherAuditRecord {
@@ -270,32 +287,38 @@ model TeacherDailyAttendance {
 }
 
 model School {
-  id                   String                @id @default(cuid())
-  name                 String
-  address              String
-  location             String
-  logoUrl              String? // Image URL (Supabase bucket)
-  isActive             Boolean               @default(true)
+  id                      String                   @id @default(cuid())
+  name                    String
+  address                 String
+  location                String
+  logoUrl                 String? // Image URL (Supabase bucket)
+  isActive                Boolean                  @default(true)
+  // Brand colours set by a Super Admin ("#rrggbb"); null = default theme. See lib/school/schoolTheme.ts.
+  themePrimary            String?
+  themeAccent             String?
+  // Full appearance config (colours per light/dark, sidebar/card/corner/backdrop styles, branding).
+  // Validated by normalizeThemeConfig() in lib/school/schoolTheme.ts; themePrimary/themeAccent mirror the light colours.
+  themeConfig             Json?
   //library
-  admins               User[]                @relation("SchoolAdmin")
-  teachers             User[]                @relation("SchoolTeacher")
-  students             Student[]
-  classes              Class[]
-  events               Event[]
-  newsFeeds            NewsFeed[]
-  homeworks            Homework[]
-  certificateTemplates CertificateTemplate[]
-  certificates         Certificate[]
-  transferCertificates TransferCertificate[]
-  studentHistories       StudentHistory[]
+  admins                  User[]                   @relation("SchoolAdmin")
+  teachers                User[]                   @relation("SchoolTeacher")
+  students                Student[]
+  classes                 Class[]
+  events                  Event[]
+  newsFeeds               NewsFeed[]
+  homeworks               Homework[]
+  certificateTemplates    CertificateTemplate[]
+  certificates            Certificate[]
+  transferCertificates    TransferCertificate[]
+  studentHistories        StudentHistory[]
   studentResidencyPeriods StudentResidencyPeriod[]
-  appointments         Appointment[]
-  leaveRequests        LeaveRequest[]
-  studentLeaveRequests StudentLeaveRequest[]
-  circulars            Circular[]
-  examTerms            ExamTerm[]
-  examTypes            ExamType[]
-  examSubjects         ExamSubject[]
+  appointments            Appointment[]
+  leaveRequests           LeaveRequest[]
+  studentLeaveRequests    StudentLeaveRequest[]
+  circulars               Circular[]
+  examTerms               ExamTerm[]
+  examTypes               ExamType[]
+  examSubjects            ExamSubject[]
 
   // SaaS / billing configuration
   // PARENT_SUBSCRIPTION -> each parent subscribes individually
@@ -305,6 +328,16 @@ model School {
   parentSubscriptionTrialDays Int?   @default(0)
 
   parentSubscriptions ParentSubscription[]
+
+  // School-level SaaS plan (see lib/billing/access.ts). LEGACY = billing not enforced (schools created
+  // before plans existed, or exempted by a Super Admin); TRIAL = free trial until trialEndsAt;
+  // ACTIVE = paid until subscriptionEndsAt. Past the end date everyone in the school is locked out.
+  planStatus           String                      @default("LEGACY")
+  trialEndsAt          DateTime?
+  subscriptionPlan     String? // tier key from lib/billing/plans.ts
+  subscriptionCycle    String? // MONTHLY | ANNUAL
+  subscriptionEndsAt   DateTime?
+  subscriptionPayments SchoolSubscriptionPayment[]
 
   createdAt DateTime @default(now())
 
@@ -362,10 +395,13 @@ model SchoolSettings {
   // Subjects removed from the school exam catalog (so defaults/teacher-sourced names stay gone)
   hiddenExamSubjects String[] @default([])
 
-  // Tenant payment credentials - payments go to school's account. Fallback to global env if not set.
-
-  hyperpgMerchantId String?
-  hyperpgApiKey     String?
+  // The school's own UPI collection account: fees and workshop payments land in the school's bank.
+  // A payment is confirmed from the bank's credit-alert email in upiGmailUser's inbox (read-only IMAP).
+  // upiGmailAppPasswordEnc is AES-256-GCM ciphertext, never returned by any API (lib/payments/upi/credentials.ts).
+  upiId                  String?
+  upiPayeeName           String?
+  upiGmailUser           String?
+  upiGmailAppPasswordEnc String?
 
   // Bumped on every fee change (payments, fee edits, repairs) so a cached copy of a student's fee details,
   // in the server's memory or a browser, can tell it is out of date. See lib/fees/feeDataVersion.ts.
@@ -797,7 +833,7 @@ model ExamType {
   schoolId String
   school   School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
 
-  sections ExamTypeSection[]
+  sections       ExamTypeSection[]
   subjectConfigs ExamTypeSubject[]
 
   createdAt DateTime @default(now())
@@ -836,8 +872,8 @@ model ExamTypeSubjectSection {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  @@index([examTypeSubjectId])
   @@unique([examTypeSubjectId, name])
+  @@index([examTypeSubjectId])
 }
 
 model ExamTypeSection {
@@ -1392,7 +1428,14 @@ model Payment {
 
   amount Float
 
-  gateway String @default("HYPERPG") // HYPERPG (Razorpay/Juspay deprecated)
+  // UPI_ONLINE (paid online by UPI, confirmed from the bank alert) | OFFLINE_* (collected at school).
+  // HYPERPG appears only on payments made before the UPI switch; the hyperpg* columns below are
+  // that history and are no longer written.
+  gateway String @default("UPI_ONLINE")
+
+  upiPaymentId String? @unique // id in upi_payments (lib/payments/upi)
+  upiUtr       String? // bank reference of the credit
+  upiPayAmount Float? // what the payer was asked for: amount + 1..99 paise
 
   hyperpgOrderId         String? // HyperPG order id from session response
   hyperpgTxnId           String? // HyperPG txn_id from order status
@@ -1645,8 +1688,8 @@ model FeeBulkEdit {
   studentCount Int
   totalDelta   Float
 
-  createdAt   DateTime  @default(now())
-  undoneAt    DateTime?
+  createdAt    DateTime  @default(now())
+  undoneAt     DateTime?
   undoneByName String?
 
   @@index([schoolId, createdAt])
@@ -1813,4 +1856,67 @@ enum Grade {
   GRADE_9
   GRADE_10
   GRADE_11
+}
+
+/// "Request a free trial" form submissions (public). Platform data, not tenant data: owner connection only.
+model TrialRequest {
+  id           String     @id @default(cuid())
+  schoolName   String
+  contactName  String
+  email        String
+  phone        String
+  city         String?
+  studentCount Int?
+  message      String?
+  status       String     @default("PENDING") // PENDING | APPROVED | REJECTED
+  createdAt    DateTime   @default(now())
+  keys         TrialKey[]
+
+  @@index([status, createdAt])
+  @@index([email])
+}
+
+/// One-time key a Super Admin issues; redeeming it at /trial creates the school with a free trial.
+/// Only the SHA-256 of the key is stored.
+model TrialKey {
+  id          String        @id @default(cuid())
+  keyHash     String        @unique
+  keyHint     String // last 4 characters, to tell keys apart in the list
+  trialDays   Int           @default(7)
+  note        String?
+  requestId   String?
+  request     TrialRequest? @relation(fields: [requestId], references: [id], onDelete: SetNull)
+  expiresAt   DateTime // unused keys stop working after this
+  revokedAt   DateTime?
+  usedAt      DateTime?
+  schoolId    String? // school created with this key
+  createdById String?
+  createdAt   DateTime      @default(now())
+
+  @@index([requestId])
+  @@index([createdAt])
+}
+
+/// A school's plan purchase. Created PENDING at checkout; PAID once the UPI credit is confirmed
+/// (lib/billing/settleSubscriptionPayment.ts). Owner connection only (platform billing).
+model SchoolSubscriptionPayment {
+  id           String    @id @default(cuid())
+  schoolId     String
+  school       School    @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  plan         String
+  cycle        String // MONTHLY | ANNUAL
+  amount       Float // plan price in rupees
+  studentCount Int // active students at checkout
+  status       String    @default("PENDING") // PENDING | PAID | UNDERPAID | EXPIRED
+  upiPaymentId String    @unique
+  utr          String?
+  paidAmount   Float?
+  periodStart  DateTime?
+  periodEnd    DateTime?
+  paidAt       DateTime?
+  createdById  String?
+  createdAt    DateTime  @default(now())
+
+  @@index([schoolId, createdAt])
+  @@index([status, createdAt])
 }

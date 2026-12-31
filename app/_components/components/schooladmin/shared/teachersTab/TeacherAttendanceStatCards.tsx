@@ -1,5 +1,5 @@
 import { Coffee, Clock, UserCheck, XCircle } from "lucide-react";
-import StatCard from "../../../common/statCard";
+import { KpiCard, KpiGrid } from "../../../common/ui";
 
 export function TeacherAttendanceStatCards({
   presentCount,
@@ -14,32 +14,24 @@ export function TeacherAttendanceStatCards({
   lateCount: number;
   absentCount: number;
 }) {
+  const pct = teachersCount > 0 ? Math.round((presentCount / teachersCount) * 100) : 0;
   return (
-    <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-      <StatCard
-        title="Total Present"
-        value={<>{presentCount} <span className="text-sm text-primary">/ {teachersCount}</span></>}
-        icon={<UserCheck size={70} className="text-fg-faint" />}
-        iconVariant="plain"
+    <KpiGrid>
+      <KpiCard
+        label="Present"
+        value={
+          <>
+            {presentCount}
+            <span className="ml-1 text-base font-medium text-fg-subtle">/ {teachersCount}</span>
+          </>
+        }
+        icon={UserCheck}
+        tone="green"
+        hint={teachersCount > 0 ? `${pct}% of staff` : "No teachers yet"}
       />
-      <StatCard
-        title="On Leave"
-        value={<>{onLeaveCount} <span className="text-yellow-700 dark:text-yellow-400 text-sm">Teacher{onLeaveCount !== 1 ? "s" : ""}</span></>}
-        icon={<Coffee size={70} className="text-fg-faint" />}
-        iconVariant="plain"
-      />
-      <StatCard
-        title="Late Arrival"
-        value={<>{lateCount} <span className="text-sky-700 dark:text-sky-400 text-sm">Teacher{lateCount !== 1 ? "s" : ""}</span></>}
-        icon={<Clock size={70} className="text-fg-faint" />}
-        iconVariant="plain"
-      />
-      <StatCard
-        title="Absent"
-        value={<>{absentCount} <span className="text-red-700 dark:text-red-400 text-sm">Unplanned</span></>}
-        icon={<XCircle size={70} className="text-fg-faint" />}
-        iconVariant="plain"
-      />
-    </div>
+      <KpiCard label="Late" value={lateCount} icon={Clock} tone="sky" hint="Arrived after start time" />
+      <KpiCard label="On leave" value={onLeaveCount} icon={Coffee} tone="gold" hint="Approved or planned" />
+      <KpiCard label="Absent" value={absentCount} icon={XCircle} tone="red" hint="Unplanned" />
+    </KpiGrid>
   );
 }

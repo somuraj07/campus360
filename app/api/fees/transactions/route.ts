@@ -175,7 +175,8 @@ export async function GET(req: Request) {
         status: p.status,
         hyperpgStatus: p.hyperpgStatus ?? null,
         hyperpgStatusId: typeof p.hyperpgStatusId === "number" ? p.hyperpgStatusId : null,
-        hyperpgTxnId: p.hyperpgTxnId ?? null,
+        // Reports read this as "the online bank reference": the UPI UTR, or the old gateway's txn id.
+        hyperpgTxnId: p.upiUtr ?? p.hyperpgTxnId ?? null,
         hyperpgRefunded: p.hyperpgRefunded ?? null,
         hyperpgAmountRefunded: typeof p.hyperpgAmountRefunded === "number" ? p.hyperpgAmountRefunded : null,
         transactionId: p.transactionId,

@@ -1,21 +1,34 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from "react";
-import { ChevronDown, CheckCircle, Clock, Info, Send, File } from "lucide-react";
-import { Segmented } from "../../common/ui";
-import PageHeader from "../../common/PageHeader";
-import ParentTimellyLoader from "../ParentTimellyLoader";
+import React, { useCallback, useEffect, useState } from "react";
 import {
-  applyStudentLeave,
-  fetchLeaveApprovalAuthority,
-  fetchMyStudentLeaves,
-} from "@/lib/api/studentLeaves";
+  AlertTriangle,
+  Briefcase,
+  CalendarCheck,
+  CalendarClock,
+  CheckCircle2,
+  Clock,
+  Info,
+  Loader2,
+  Send,
+  Sun,
+  Thermometer,
+  UserRound,
+  XCircle,
+  type LucideIcon,
+} from "lucide-react";
+import { Alert, Badge, EmptyState, InitialsAvatar, Segmented, btnClass, fieldClass, fieldLabelClass, type Tone } from "../../common/ui";
+import { CalendarLeaf, Stamp, Stat, StatSheet, Sheet, DiaryPage, DiaryHeader } from "../kit/diary";
+import ParentTimellyLoader from "../ParentTimellyLoader";
+import { applyStudentLeave, fetchLeaveApprovalAuthority, fetchMyStudentLeaves } from "@/lib/api/studentLeaves";
+import { useParentT, type MsgKey } from "@/app/_components/i18n/parent/ParentI18n";
 
-const LEAVE_TYPE_OPTIONS = [
-  { label: "Sick Leave", value: "SICK" },
-  { label: "Casual Leave", value: "CASUAL" },
-  { label: "Emergency Leave", value: "UNPAID" },
-  { label: "Duty Leave", value: "PAID" },
+/** Values are what the API stores; labels are translated. */
+const LEAVE_TYPES: { value: string; key: MsgKey; icon: LucideIcon; tint: string }[] = [
+  { value: "SICK", key: "lv.type.SICK", icon: Thermometer, tint: "text-red-600 dark:text-red-400 bg-red-500/10" },
+  { value: "CASUAL", key: "lv.type.CASUAL", icon: Sun, tint: "text-amber-600 dark:text-amber-300 bg-amber-500/10" },
+  { value: "UNPAID", key: "lv.type.UNPAID", icon: AlertTriangle, tint: "text-orange-600 dark:text-orange-300 bg-orange-500/10" },
+  { value: "PAID", key: "lv.type.PAID", icon: Briefcase, tint: "text-sky-600 dark:text-sky-300 bg-sky-500/10" },
 ];
 
 type LeaveRecord = {
@@ -29,40 +42,33 @@ type LeaveRecord = {
   createdAt: string;
 };
 
-type ApprovalAuthority = {
-  teacherName: string;
-  photoUrl: string;
-  className: string;
-  section: string;
+type ApprovalAuthority = { teacherName: string; photoUrl: string; className: string; section: string };
+
+const STATUS: Record<string, { tone: Tone; key: MsgKey; icon: LucideIcon }> = {
+  APPROVED: { tone: "green", key: "lv.st.APPROVED", icon: CheckCircle2 },
+  CONDITIONALLY_APPROVED: { tone: "green", key: "lv.st.CONDITIONALLY_APPROVED", icon: CheckCircle2 },
+  REJECTED: { tone: "red", key: "lv.st.REJECTED", icon: XCircle },
+  PENDING: { tone: "gold", key: "lv.st.PENDING", icon: Clock },
 };
 
-function formatDate(d: string) {
-  return new Date(d).toLocaleDateString("en-IN", {
-    day: "numeric",
-    month: "short",
-    year: "numeric"
-  });
+function isoDay(offset = 0) {
+  const d = new Date();
+  d.setDate(d.getDate() + offset);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
-function leaveTypeLabel(t: string) {
-  return LEAVE_TYPE_OPTIONS.find((o) => o.value === t)?.label ?? t;
-}
-
-function statusStyle(s: string) {
-  if (s === "APPROVED" || s === "CONDITIONALLY_APPROVED")
-    return "bg-primary/10 text-primary border-primary/30";
-  if (s === "REJECTED") return "bg-red-500/10 text-red-700 dark:text-red-400 border-red-500/30";
-  return "bg-yellow-500/10 text-yellow-700 dark:text-yellow-400 border-yellow-500/30";
+function dayCount(from: string, to: string) {
+  if (!from || !to) return 0;
+  const a = new Date(from).getTime();
+  const b = new Date(to).getTime();
+  if (Number.isNaN(a) || Number.isNaN(b) || b < a) return 0;
+  return Math.round((b - a) / 86400000) + 1;
 }
 
 export default function ParentLeavesTab() {
+  const { t, locale } = useParentT();
   const [activeTab, setActiveTab] = useState<"NEW" | "HISTORY">("NEW");
-  const [formData, setFormData] = useState({
-    leaveType: "SICK",
-    startDate: "",
-    endDate: "",
-    reason: "",
-  });
+  const [formData, setFormData] = useState({ leaveType: "SICK", startDate: "", endDate: "", reason: "" });
   const [myLeaves, setMyLeaves] = useState<LeaveRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [submitLoading, setSubmitLoading] = useState(false);
@@ -70,11 +76,12 @@ export default function ParentLeavesTab() {
   const [approvalAuthority, setApprovalAuthority] = useState<ApprovalAuthority | null>(null);
   const [approvalAuthorityLoaded, setApprovalAuthorityLoaded] = useState(false);
 
+  const fmt = (d: string) => new Date(d).toLocaleDateString(locale, { day: "numeric", month: "short", year: "numeric" });
+
   const fetchMyLeaves = useCallback(async () => {
     try {
       const { ok, data } = await fetchMyStudentLeaves();
-      if (ok && Array.isArray(data)) setMyLeaves(data);
-      else setMyLeaves([]);
+      setMyLeaves(ok && Array.isArray(data) ? data : []);
     } catch {
       setMyLeaves([]);
     } finally {
@@ -87,7 +94,7 @@ export default function ParentLeavesTab() {
       const { ok, data } = await fetchLeaveApprovalAuthority();
       if (ok && data && (data.teacherId != null || data.teacherName != null)) {
         setApprovalAuthority({
-          teacherName: data.teacherName ?? "Class Teacher",
+          teacherName: data.teacherName ?? "",
           photoUrl: data.photoUrl ?? "",
           className: data.className ?? "-",
           section: data.section ?? "",
@@ -102,17 +109,21 @@ export default function ParentLeavesTab() {
     }
   }, []);
 
-
-
   useEffect(() => {
     fetchMyLeaves();
     fetchApprovalAuthority();
   }, [fetchMyLeaves, fetchApprovalAuthority]);
 
+  const days = dayCount(formData.startDate, formData.endDate);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!formData.startDate || !formData.endDate || !formData.reason?.trim()) {
-      setError("Please fill From Date, To Date and Reason.");
+    if (!formData.startDate || !formData.endDate || !formData.reason.trim()) {
+      setError(t("lv.err.missing"));
+      return;
+    }
+    if (formData.endDate < formData.startDate) {
+      setError(t("lv.err.order"));
       return;
     }
     setError(null);
@@ -125,7 +136,8 @@ export default function ParentLeavesTab() {
         reason: formData.reason.trim(),
       });
       if (!ok) {
-        setError(data?.message || "Failed to submit leave");
+        console.error("Leave submit failed:", data?.message);
+        setError(t("lv.err.failed"));
         return;
       }
       const leave = data?.leave;
@@ -135,20 +147,11 @@ export default function ParentLeavesTab() {
             id: String(leave.id ?? ""),
             leaveType: String(leave.leaveType ?? formData.leaveType),
             reason: leave.reason ?? formData.reason.trim(),
-            fromDate:
-              typeof leave.fromDate === "string"
-                ? leave.fromDate
-                : formData.startDate,
-            toDate:
-              typeof leave.toDate === "string"
-                ? leave.toDate
-                : formData.endDate,
+            fromDate: typeof leave.fromDate === "string" ? leave.fromDate : formData.startDate,
+            toDate: typeof leave.toDate === "string" ? leave.toDate : formData.endDate,
             status: String(leave.status ?? "PENDING"),
             remarks: leave.remarks ?? null,
-            createdAt:
-              typeof leave.createdAt === "string"
-                ? leave.createdAt
-                : new Date().toISOString(),
+            createdAt: typeof leave.createdAt === "string" ? leave.createdAt : new Date().toISOString(),
           },
           ...prev,
         ]);
@@ -157,226 +160,218 @@ export default function ParentLeavesTab() {
       setActiveTab("HISTORY");
       void fetchMyLeaves();
     } catch {
-      setError("Something went wrong");
+      setError(t("common.loadFailed"));
     } finally {
       setSubmitLoading(false);
     }
   };
 
-  const leavesTaken = myLeaves.filter(l => l.status === "APPROVED").length;
-  const pendingRequests = myLeaves.filter(l => l.status === "PENDING").length;
+  const approved = myLeaves.filter((l) => l.status === "APPROVED" || l.status === "CONDITIONALLY_APPROVED").length;
+  const pending = myLeaves.filter((l) => l.status === "PENDING").length;
+  const rejected = myLeaves.filter((l) => l.status === "REJECTED").length;
 
   return (
-    <div className="text-fg">
-      <div className="mx-auto w-full max-w-[1400px] pb-10">
-        <PageHeader
-          eyebrow="Your child"
-          title="Leave Application"
-          subtitle="Apply for leave and track your application status. Requests are sent directly to your class teacher for approval."
-        />
+    <DiaryPage>
+      <DiaryHeader eyebrow={t("common.yourChild")} title={t("nav.leave")} description={t("lv.desc")} />
 
-        <Segmented
-          className="mb-6"
-          value={activeTab}
-          onChange={setActiveTab}
-          options={[
-            { value: "NEW", label: "New Application" },
-            { value: "HISTORY", label: "Application History" },
-          ]}
-        />
+      <StatSheet phoneCols={2}>
+        <Stat label={t("lv.kpi.approved")} value={approved} icon={CheckCircle2} tone="green" />
+        <Stat label={t("lv.kpi.pending")} value={pending} icon={Clock} tone="gold" />
+        <Stat label={t("lv.kpi.rejected")} value={rejected} icon={XCircle} tone="red" />
+        <Stat label={t("lv.kpi.total")} value={myLeaves.length} icon={CalendarClock} tone="navy" />
+      </StatSheet>
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          {/* LEFT SIDEBAR: Stats & Authority */}
-          <div className="lg:col-span-4 space-y-4 order-2 lg:order-1">
-            {/* Leave Summary */}
-            <div className="rounded-2xl border border-line bg-elev-1 p-5">
-              <div className="mb-4 flex items-center gap-2 text-fg">
-                <Clock size={18} className="text-primary" />
-                <h3 className="text-[15px] font-semibold">Leave Summary</h3>
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div className="rounded-xl border border-line bg-surface p-4">
-                  <div className="text-[28px] font-semibold leading-none text-fg tabular-nums">{leavesTaken}</div>
-                  <div className="mt-2 text-xs text-fg-subtle">Leaves Taken</div>
-                </div>
-                <div className="rounded-xl border border-line bg-surface p-4">
-                  <div className="text-[28px] font-semibold leading-none text-amber-700 tabular-nums dark:text-amber-300">{pendingRequests}</div>
-                  <div className="mt-2 text-xs text-fg-subtle">Pending Requests</div>
-                </div>
-              </div>
-            </div>
+      <Segmented
+        value={activeTab}
+        onChange={setActiveTab}
+        options={[
+          { value: "NEW", label: t("lv.tab.new") },
+          { value: "HISTORY", label: t("lv.tab.history") },
+        ]}
+      />
 
-            {/* Approval Authority */}
-            <div className="rounded-2xl border border-line bg-elev-1 p-5">
-              <div className="mb-4 flex items-center gap-2 text-fg">
-                <File size={18} className="text-primary" />
-                <h3 className="text-[15px] font-semibold">Approval Authority</h3>
-              </div>
-              {!approvalAuthorityLoaded ? (
-                <ParentTimellyLoader preset="leave" compact className="w-full" />
-              ) : approvalAuthority ? (
-                <div className="flex items-center gap-4 bg-elev-1 p-4 rounded-2xl border border-line-subtle">
-                  <div className="w-14 h-14 rounded-full overflow-hidden border-2 border-primary/30 shrink-0 bg-elev-2">
-                    {approvalAuthority.photoUrl ? (
-                      <img
-                        src={approvalAuthority.photoUrl}
-                        alt={approvalAuthority.teacherName}
-                        className="w-full h-full object-cover"
-                      />
-                    ) : (
-                      <div className="w-full h-full flex items-center justify-center text-primary text-xl font-bold">
-                        {approvalAuthority.teacherName.charAt(0)}
-                      </div>
-                    )}
-                  </div>
-                  <div>
-                    <div className="font-bold text-base">{approvalAuthority.teacherName}</div>
-                    <div className="text-xs text-fg-subtle">Class Teacher ({approvalAuthority.className}{approvalAuthority.section ? `-${approvalAuthority.section}` : ""})</div>
-                    <div className="mt-2 text-[10px] bg-primary/10 text-primary px-2 py-1 rounded-full font-bold inline-block">
-                      Usually replies in 24 hrs
-                    </div>
-                  </div>
-                </div>
-              ) : (
-                <div className="bg-elev-1 p-4 rounded-2xl border border-line text-center text-sm text-fg-subtle">
-                  Approval authority not available. Your class teacher may not be assigned yet—contact the school office.
-                </div>
-              )}
-            </div>
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-3 lg:gap-6">
+        <div className="lg:col-span-2">
+          {activeTab === "NEW" ? (
+            <Sheet title={t("lv.tab.new")} icon={Send}>
+              <form className="space-y-6" onSubmit={handleSubmit} noValidate>
+                {error && <Alert tone="error">{error}</Alert>}
 
-            {/* Important Note */}
-            <div className="rounded-2xl border border-line bg-elev-1 p-6">
-              <div className="flex items-center gap-2 mb-3 text-yellow-700 dark:text-yellow-400">
-                <Info size={18} />
-                <h3 className="text-[15px] font-semibold">Important Note</h3>
-              </div>
-              <p className="text-xs leading-relaxed text-fg-subtle font-medium">
-                For sick leaves exceeding 2 days, a medical certificate must be attached or submitted to the class teacher upon return.
-              </p>
-            </div>
-          </div>
-
-          {/* RIGHT CONTENT: Form or History */}
-          <div className="lg:col-span-8 order-1 lg:order-2">
-            {activeTab === "NEW" ? (
-              <div className="rounded-2xl border border-line bg-elev-1 p-6 md:p-10 shadow-card">
-                <form className="space-y-8" onSubmit={handleSubmit}>
-                  {error && (
-                    <div className="bg-red-500/10 border border-red-500/20 text-red-700 dark:text-red-400 p-4 rounded-xl text-sm">
-                      {error}
-                    </div>
-                  )}
-
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                    <div className="space-y-3">
-                      <label className="text-xs font-bold text-fg-subtle uppercase tracking-widest ml-1">Leave Type</label>
-                      <div className="relative">
-                        <select
-                          className="w-full bg-elev-1 border border-line rounded-2xl py-3.5 px-5 appearance-none text-fg text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all cursor-pointer"
-                          value={formData.leaveType}
-                          onChange={(e) => setFormData({ ...formData, leaveType: e.target.value })}
+                {/* Leave type — big icon tiles */}
+                <fieldset>
+                  <legend className={fieldLabelClass}>{t("lv.f.type")}</legend>
+                  <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                    {LEAVE_TYPES.map((lt) => {
+                      const active = formData.leaveType === lt.value;
+                      const Icon = lt.icon;
+                      return (
+                        <button
+                          key={lt.value}
+                          type="button"
+                          onClick={() => setFormData({ ...formData, leaveType: lt.value })}
+                          aria-pressed={active}
+                          className={`flex flex-col items-center gap-2 rounded-xl border p-3.5 text-center transition ${
+                            active ? "border-primary bg-primary/5 ring-2 ring-primary/30" : "border-line bg-surface hover:bg-elev-2"
+                          }`}
                         >
-                          {LEAVE_TYPE_OPTIONS.map((o) => (
-                            <option key={o.value} value={o.value} className="bg-surface">
-                              {o.label}
-                            </option>
-                          ))}
-                        </select>
-                        <ChevronDown className="absolute right-5 top-1/2 -translate-y-1/2 text-fg-faint pointer-events-none" size={18} />
-                      </div>
-                    </div>
-
-                    <div className="space-y-3">
-                      <label className="text-xs font-bold text-fg-subtle uppercase tracking-widest ml-1">From Date</label>
-                      <input
-                        type="date"
-                        className="w-full bg-elev-1 border border-line rounded-2xl py-3 px-5 text-fg text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 [color-scheme:dark]"
-                        value={formData.startDate}
-                        onChange={(e) => setFormData({ ...formData, startDate: e.target.value })}
-                      />
-                    </div>
-
-                    <div className="space-y-3">
-                      <label className="text-xs font-bold text-fg-subtle uppercase tracking-widest ml-1">To Date</label>
-                      <input
-                        type="date"
-                        className="w-full bg-elev-1 border border-line rounded-2xl py-3 px-5 text-fg text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 [color-scheme:dark]"
-                        value={formData.endDate}
-                        onChange={(e) => setFormData({ ...formData, endDate: e.target.value })}
-                      />
-                    </div>
+                          <span className={`flex h-11 w-11 items-center justify-center rounded-full ${lt.tint}`}>
+                            <Icon size={22} />
+                          </span>
+                          <span className="text-[13px] font-semibold leading-tight text-fg">{t(lt.key)}</span>
+                        </button>
+                      );
+                    })}
                   </div>
+                </fieldset>
 
-                  <div className="space-y-3">
-                    <label className="text-xs font-bold text-fg-subtle uppercase tracking-widest ml-1">Reason for Leave</label>
-                    <textarea
-                      placeholder="Please explain why you need to take leave..."
-                      className="w-full h-40 bg-elev-1 border border-line rounded-2xl p-5 text-fg text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 resize-none placeholder:text-fg-faint"
-                      value={formData.reason}
-                      onChange={(e) => setFormData({ ...formData, reason: e.target.value })}
+                {/* Dates */}
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <label className="block">
+                    <span className={fieldLabelClass}>{t("lv.f.from")}</span>
+                    <input
+                      type="date"
+                      className={fieldClass}
+                      value={formData.startDate}
+                      onChange={(e) =>
+                        setFormData((f) => ({
+                          ...f,
+                          startDate: e.target.value,
+                          endDate: !f.endDate || f.endDate < e.target.value ? e.target.value : f.endDate,
+                        }))
+                      }
                     />
-                  </div>
-
-                  <div className="flex justify-end pt-4">
+                  </label>
+                  <label className="block">
+                    <span className={fieldLabelClass}>{t("lv.f.to")}</span>
+                    <input
+                      type="date"
+                      className={fieldClass}
+                      min={formData.startDate || undefined}
+                      value={formData.endDate}
+                      onChange={(e) => setFormData({ ...formData, endDate: e.target.value })}
+                    />
+                  </label>
+                </div>
+                <div className="-mt-2 flex flex-wrap items-center gap-2">
+                  {[
+                    { label: t("common.today"), from: isoDay(0), to: isoDay(0) },
+                    { label: t("lv.tomorrow"), from: isoDay(1), to: isoDay(1) },
+                  ].map((q) => (
                     <button
-                      type="submit"
-                      disabled={submitLoading}
-                      className="w-full md:w-auto flex items-center justify-center gap-3 bg-primary text-on-primary px-10 py-4 rounded-full font-semibold text-sm hover:scale-105 transition-all active:scale-95 disabled:opacity-50 "
+                      key={q.label}
+                      type="button"
+                      onClick={() => setFormData({ ...formData, startDate: q.from, endDate: q.to })}
+                      className={btnClass("secondary", "sm")}
                     >
-                      <Send size={18} />
-                      {submitLoading ? "SUBMITTING..." : "SUBMIT APPLICATION"}
+                      {q.label}
                     </button>
-                  </div>
-                </form>
+                  ))}
+                  {days > 0 && (
+                    <span className="ml-auto inline-flex items-center gap-1.5 text-sm font-semibold text-fg">
+                      <CalendarCheck size={16} className="text-primary" />
+                      {t(days === 1 ? "common.dayCount" : "common.daysCount", { n: days })}
+                    </span>
+                  )}
+                </div>
+
+                <label className="block">
+                  <span className={fieldLabelClass}>{t("lv.f.reason")}</span>
+                  <textarea
+                    placeholder={t("lv.f.reasonPh")}
+                    className={`${fieldClass} h-32 resize-none py-3`}
+                    value={formData.reason}
+                    onChange={(e) => setFormData({ ...formData, reason: e.target.value })}
+                  />
+                </label>
+
+                <button type="submit" disabled={submitLoading} className={`${btnClass("primary")} h-12 w-full text-[15px] sm:w-auto sm:px-8`}>
+                  {submitLoading ? <Loader2 size={18} className="animate-spin" /> : <Send size={18} />}
+                  {submitLoading ? t("lv.sending") : t("lv.send")}
+                </button>
+              </form>
+            </Sheet>
+          ) : (
+            <Sheet title={t("lv.tab.history")} icon={CalendarClock} bodyClassName="">
+              {loading ? (
+                <div className="p-5">
+                  <ParentTimellyLoader preset="leave" compact className="w-full" />
+                </div>
+              ) : myLeaves.length === 0 ? (
+                <EmptyState icon={CalendarClock} title={t("lv.emptyTitle")} description={t("lv.emptyDesc")} />
+              ) : (
+                <ul className="divide-y divide-line-subtle">
+                  {myLeaves.map((leave) => {
+                    const st = STATUS[leave.status] ?? STATUS.PENDING;
+                    const type = LEAVE_TYPES.find((x) => x.value === leave.leaveType);
+                    const TypeIcon = type?.icon ?? CalendarClock;
+                    const n = dayCount(leave.fromDate.slice(0, 10), leave.toDate.slice(0, 10));
+                    return (
+                      <li key={leave.id} className="flex gap-3 px-4 py-4 sm:gap-4 sm:px-6">
+                        <CalendarLeaf date={new Date(leave.fromDate)} locale={locale} muted={leave.status !== "PENDING"} />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <p className="flex items-center gap-2 text-[15px] font-semibold text-fg">
+                              <TypeIcon size={16} className="text-fg-subtle" aria-hidden />
+                              {type ? t(type.key) : leave.leaveType}
+                            </p>
+                            {leave.status === "APPROVED" ? (
+                              <Stamp tone="green">{t(st.key)}</Stamp>
+                            ) : (
+                              <Badge tone={st.tone} dot>
+                                {t(st.key)}
+                              </Badge>
+                            )}
+                          </div>
+                          <p className="mt-0.5 text-xs text-fg-subtle">
+                            {fmt(leave.fromDate)}
+                            {leave.toDate.slice(0, 10) !== leave.fromDate.slice(0, 10) && <> – {fmt(leave.toDate)}</>}
+                            {n > 0 && <> · {t(n === 1 ? "common.dayCount" : "common.daysCount", { n })}</>}
+                          </p>
+                          {leave.reason && <p className="mt-2 whitespace-pre-line text-sm text-fg-muted">{leave.reason}</p>}
+                          {leave.remarks && (
+                            <div className="mt-2.5 rounded-lg bg-well px-3 py-2 text-sm">
+                              <p className="text-[11px] font-medium text-fg-subtle">{t("lv.remarks")}</p>
+                              <p className="text-fg">{leave.remarks}</p>
+                            </div>
+                          )}
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </Sheet>
+          )}
+        </div>
+
+        <div className="space-y-6 lg:space-y-8">
+          <Sheet title={t("lv.approver")} icon={UserRound}>
+            {!approvalAuthorityLoaded ? (
+              <ParentTimellyLoader preset="leave" compact className="w-full" />
+            ) : approvalAuthority ? (
+              <div className="flex items-center gap-3.5">
+                <InitialsAvatar name={approvalAuthority.teacherName || t("lv.classTeacher")} src={approvalAuthority.photoUrl} size="lg" />
+                <div className="min-w-0">
+                  <p className="truncate text-[15px] font-semibold text-fg">{approvalAuthority.teacherName || t("lv.classTeacher")}</p>
+                  <p className="text-xs text-fg-subtle">
+                    {t("lv.classTeacher")} ·{" "}
+                    {t("common.class", { c: `${approvalAuthority.className}${approvalAuthority.section ? `-${approvalAuthority.section}` : ""}` })}
+                  </p>
+                </div>
               </div>
             ) : (
-              /* HISTORY LIST */
-              <div className="space-y-4">
-                {loading ? (
-                  <ParentTimellyLoader preset="leave" compact className="w-full" />
-                ) : myLeaves.length === 0 ? (
-                  <div className="rounded-2xl border border-line bg-elev-1 p-12 text-center">
-                    <p className="text-fg-subtle font-bold">No leave history found.</p>
-                  </div>
-                ) : (
-                  myLeaves.map((leave) => (
-                    <div key={leave.id} className="rounded-2xl border border-line bg-elev-1 p-5 flex flex-col md:flex-row justify-between gap-4 transition-colors hover:bg-elev-2">
-                      <div className="space-y-1">
-                        <div className="flex flex-wrap items-center gap-3 mb-2">
-                          <span className="font-bold text-lg">{leaveTypeLabel(leave.leaveType)}</span>
-                          <span className={`px-3 py-1 rounded-full text-[10px] font-semibold border ${statusStyle(leave.status)}`}>
-                            {leave.status.replace("_", " ")}
-                          </span>
-                        </div>
-                        <p className="text-sm text-fg-muted font-medium">
-                          {formatDate(leave.fromDate)} — {formatDate(leave.toDate)}
-                        </p>
-                        <p className="text-sm text-fg-subtle italic mt-3 leading-relaxed">"{leave.reason}"</p>
-                      </div>
-
-                      <div className="md:text-right flex flex-col justify-center border-t md:border-t-0 border-line-subtle pt-4 md:pt-0">
-                        {leave.remarks ? (
-                          <>
-                            <div className="text-[10px] text-fg-faint uppercase font-bold mb-1 tracking-widest">Teacher Remarks</div>
-                            <p className="text-xs text-primary font-bold leading-relaxed">{leave.remarks}</p>
-                          </>
-                        ) : (
-                          leave.status === "APPROVED" && (
-                            <div className="flex items-center md:justify-end gap-1.5 text-[10px] text-primary font-semibold uppercase tracking-widest">
-                              <CheckCircle size={14} />
-                              Verified
-                            </div>
-                          )
-                        )}
-                      </div>
-                    </div>
-                  ))
-                )}
-              </div>
+              <p className="text-sm text-fg-subtle">{t("lv.noApprover")}</p>
             )}
-          </div>
+          </Sheet>
+
+          <Alert tone="warning">
+            <span className="flex items-start gap-2">
+              <Info size={16} className="mt-0.5 shrink-0" />
+              <span>{t("lv.note")}</span>
+            </span>
+          </Alert>
         </div>
       </div>
-    </div>
+    </DiaryPage>
   );
 }

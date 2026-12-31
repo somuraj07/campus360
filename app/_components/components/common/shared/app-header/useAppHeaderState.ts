@@ -87,6 +87,17 @@ export function useAppHeaderState({
     setUnreadCount(n);
   }, []);
 
+  // The live NotificationCenter (AppLayout) broadcasts the unread count on every check.
+  useEffect(() => {
+    if (hideSearchAndNotifications) return;
+    const onUpdate = (e: Event) => {
+      const n = (e as CustomEvent<{ unreadCount?: number }>).detail?.unreadCount;
+      if (typeof n === "number") setUnreadCount(n);
+    };
+    window.addEventListener("campus360:notifications-updated", onUpdate);
+    return () => window.removeEventListener("campus360:notifications-updated", onUpdate);
+  }, [hideSearchAndNotifications]);
+
   useEffect(() => {
     fetchUnreadCount();
     const onVisible = () => {

@@ -1,6 +1,5 @@
-import { Search } from "lucide-react";
 import SelectInput from "../../../../common/SelectInput";
-import SearchInput from "../../../../common/SearchInput";
+import { SearchBox } from "../../../../common/ui";
 import type { Class } from "../../types";
 
 export function FeeTransactionsFilters({
@@ -37,62 +36,35 @@ export function FeeTransactionsFilters({
   sectionOptions: Array<{ label: string; value: string }>;
 }) {
   return (
-    <div className="mb-5 w-full rounded-2xl border border-line bg-elev-1 p-3 sm:p-4">
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-5 gap-3">
-        <div>
-          <SearchInput
-            label="Search Student"
-            value={studentSearch}
-            onChange={setStudentSearch}
-            icon={Search}
-            showSearchIcon
-            placeholder="Name or ID..."
-            variant="glass"
-          />
-        </div>
-        <div>
-          <SelectInput
-            label="Collected by"
-            value={selectedCollectorUserId}
-            onChange={setSelectedCollectorUserId}
-            options={collectorOptions}
-          />
-        </div>
-        <div>
-          <SelectInput
-            label="Year"
-            value={selectedYear}
-            onChange={setSelectedYear}
-            options={yearOptions}
-          />
-        </div>
-        <div>
-          <SelectInput
-            label="Class"
-            value={selectedClassId}
-            onChange={setSelectedClassId}
-            options={[
-              { label: "All Classes", value: "" },
-              ...classes.map((c) => ({
-                label: c.name,
-                value: c.id,
-              })),
-            ]}
-          />
-        </div>
-        <div>
-          <SelectInput
-            label="Section"
-            value={selectedSection}
-            onChange={setSelectedSection}
-            disabled={!selectedClassId || sectionLoading}
-            options={
-              selectedClassId
-                ? sectionOptions
-                : [{ label: "All Sections", value: "" }]
-            }
-          />
-        </div>
+    <div className="grid grid-cols-1 gap-3 border-b border-line px-5 py-4 sm:grid-cols-2 lg:grid-cols-12">
+      <div className="sm:col-span-2 lg:col-span-4">
+        <SearchBox
+          value={studentSearch}
+          onChange={setStudentSearch}
+          placeholder="Search student name or ID"
+          className="[&_input]:h-11"
+        />
+      </div>
+      <div className="lg:col-span-2">
+        <SelectInput value={selectedCollectorUserId} onChange={setSelectedCollectorUserId} options={collectorOptions} />
+      </div>
+      <div className="lg:col-span-2">
+        <SelectInput value={selectedYear} onChange={setSelectedYear} options={yearOptions} />
+      </div>
+      <div className="lg:col-span-2">
+        <SelectInput
+          value={selectedClassId}
+          onChange={setSelectedClassId}
+          options={[{ label: "All classes", value: "" }, ...classes.map((c) => ({ label: c.name, value: c.id }))]}
+        />
+      </div>
+      <div className="lg:col-span-2">
+        <SelectInput
+          value={selectedSection}
+          onChange={setSelectedSection}
+          disabled={!selectedClassId || sectionLoading}
+          options={selectedClassId ? sectionOptions : [{ label: "All sections", value: "" }]}
+        />
       </div>
     </div>
   );

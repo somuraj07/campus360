@@ -1,4 +1,7 @@
-import { IndianRupee, Download } from "lucide-react";
+import { BarChart3, IndianRupee, Download, Table2 } from "lucide-react";
+import { Panel, SearchBox, btnClass } from "../../../common/ui";
+import { SplitBar } from "../../../common/charts/SplitBar";
+import { RankedBars } from "../../../common/charts/RankedBars";
 import SelectInput from "../../../common/SelectInput";
 import TimellyLoader from "../../../common/TimellyLoader";
 import type { FeeCollectionRow } from "./types";
@@ -34,7 +37,7 @@ export function FeeCollectionSection({
 }) {
   if (tablesLoading) {
     return (
-      <div className="mt-4 flex min-h-[240px] items-center justify-center rounded-xl border border-line bg-elev-1">
+      <div className="flex min-h-[240px] items-center justify-center rounded-2xl border border-line bg-elev-1">
         <TimellyLoader
           title="Loading fee collection"
           steps={["Fees", "Payments", "Pending"]}
@@ -45,126 +48,146 @@ export function FeeCollectionSection({
     );
   }
 
+  const totals = feeFilteredTotals ?? { totalFees: 0, finalFees: 0, paidFee: 0, pendingFee: 0 };
+  const byCollection = [...feeRowsFiltered].sort((a, b) => a.collectionPercent - b.collectionPercent);
+  const pct = (n: number) => `${Math.round(n * 10) / 10}%`;
+
   return (
-    <div className="mt-0 sm:mt-0 rounded-xl sm:rounded-2xl p-4 sm:p-6 bg-elev-2 border border-line">
-      <div className="mb-4 flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <div className="flex items-center gap-2">
-            <IndianRupee className="w-4 h-4 sm:w-5 sm:h-5 text-primary shrink-0" />
-            <h3 className="font-semibold text-fg text-sm sm:text-base">
-              Fee collection (class & section)
-            </h3>
-          </div>
-          <p className="text-xs sm:text-sm text-fg-subtle mt-1 pl-0 sm:pl-7">
-            From student fee records for each class / section.
-          </p>
-        </div>
-        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:justify-end">
-          <input
-            type="text"
-            value={feeSearch}
-            onChange={(e) => onFeeSearchChange(e.target.value)}
-            placeholder="Search class / section"
-            className="w-full rounded-xl border border-line bg-well px-3 py-2 text-xs text-fg placeholder:text-fg-subtle focus:outline-none focus:ring-1 focus:ring-primary/40 sm:w-[180px] sm:text-sm"
-          />
-          <div className="w-full sm:w-[180px]">
-            <SelectInput
-              value={feeClassSectionFilter}
-              onChange={onFeeClassSectionFilterChange}
-              options={[
-                { label: "All class / section", value: "" },
-                ...feeClassSectionOptions.map((label) => ({ label, value: label })),
+    <div className="space-y-5">
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,380px)_minmax(0,1fr)]">
+        <Panel title="Collection progress" description="Paid against final fees (after discounts)" icon={IndianRupee}>
+          <p className="text-[13px] text-fg-subtle">Collected</p>
+          <p className="mt-1 text-[40px] font-semibold leading-none tracking-tight text-fg tabular-nums">{pct(feeFilteredCollectionPercent)}</p>
+          <div className="mt-5">
+            <SplitBar
+              format={formatInr}
+              segments={[
+                { key: "paid", label: "Paid", value: totals.paidFee, colour: "var(--primary)" },
+                { key: "pending", label: "Pending", value: totals.pendingFee, colour: "var(--line-strong)" },
               ]}
             />
           </div>
-          <button
-            type="button"
-            onClick={onExport}
-            className="inline-flex items-center justify-center gap-2 rounded-xl border border-primary/40 bg-primary/15 px-3 py-2 text-xs sm:text-sm font-semibold text-primary hover:bg-primary/25 transition-colors"
-          >
-            <Download className="h-4 w-4" />
-            Export to Excel
-          </button>
-        </div>
+          <dl className="mt-5 grid grid-cols-2 gap-4 border-t border-line pt-4">
+            <div>
+              <dt className="text-xs text-fg-subtle">Final fees</dt>
+              <dd className="mt-0.5 text-sm font-semibold text-fg tabular-nums">{formatInr(totals.finalFees)}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-fg-subtle">Before discount</dt>
+              <dd className="mt-0.5 text-sm font-semibold text-fg tabular-nums">{formatInr(totals.totalFees)}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-fg-subtle">Average discount</dt>
+              <dd className="mt-0.5 text-sm font-semibold text-fg tabular-nums">{pct(feeFilteredAvgDiscountPercent)}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-fg-subtle">Still due</dt>
+              <dd className="mt-0.5 text-sm font-semibold text-fg tabular-nums">{pct(feeFilteredDuePercent)}</dd>
+            </div>
+          </dl>
+        </Panel>
+
+        <Panel
+          title="Collection by class"
+          description="Lowest first · dashed line = overall collection"
+          icon={BarChart3}
+          bodyClassName="p-5 max-h-[460px] overflow-y-auto"
+        >
+          <RankedBars
+            rows={byCollection.map((r) => ({
+              key: r.classId + r.label,
+              label: r.label,
+              value: r.collectionPercent,
+              display: pct(r.collectionPercent),
+              sub: r.pendingFee > 0 ? `${formatInr(r.pendingFee)} due` : "Fully paid",
+            }))}
+            max={100}
+            reference={{ value: feeFilteredCollectionPercent, label: `Overall ${pct(feeFilteredCollectionPercent)}` }}
+            isMuted={(row) => row.value >= feeFilteredCollectionPercent}
+            emptyText="No fee records for these filters"
+          />
+        </Panel>
       </div>
 
-      <div className="-mx-1 overflow-x-auto overscroll-x-contain touch-pan-x pb-1 sm:mx-0">
-        <table className="w-full min-w-[880px] text-left text-sm">
-          <thead>
-            <tr className="border-b border-line text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-fg-muted">
-              <th className="py-3 pr-3 font-medium">Class / section</th>
-              <th className="py-3 px-2 text-right font-medium whitespace-nowrap">Total fees</th>
-              <th className="py-3 px-2 text-right font-medium whitespace-nowrap">Avg discount %</th>
-              <th className="py-3 px-2 text-right font-medium whitespace-nowrap">Final fees</th>
-              <th className="py-3 px-2 text-right font-medium whitespace-nowrap">Paid</th>
-              <th className="py-3 px-2 text-right font-medium whitespace-nowrap">Pending</th>
-              <th className="py-3 px-2 text-right font-medium whitespace-nowrap">Collection %</th>
-              <th className="py-3 pl-2 text-right font-medium whitespace-nowrap">Due %</th>
-            </tr>
-          </thead>
-          <tbody className="text-fg">
-            {feeRowsFiltered.length === 0 ? (
+      <Panel
+        title="Fee collection by class and section"
+        description={`${feeRowsFiltered.length} row${feeRowsFiltered.length === 1 ? "" : "s"} · from each student's fee record`}
+        icon={Table2}
+        bodyClassName="p-0"
+        actions={
+          <button type="button" onClick={onExport} className={btnClass("secondary", "sm")}>
+            <Download size={14} />
+            Excel
+          </button>
+        }
+      >
+        <div className="flex flex-col gap-3 border-b border-line px-5 py-3 sm:flex-row sm:items-center">
+          <SearchBox value={feeSearch} onChange={onFeeSearchChange} placeholder="Search class or section" className="sm:w-60" />
+          <div className="sm:ml-auto sm:w-56">
+            <SelectInput
+              value={feeClassSectionFilter}
+              onChange={onFeeClassSectionFilterChange}
+              options={[{ label: "All classes & sections", value: "" }, ...feeClassSectionOptions.map((label) => ({ label, value: label }))]}
+            />
+          </div>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[880px] text-left text-sm">
+            <thead className="border-b border-line bg-well text-[11px] font-semibold uppercase tracking-wider text-fg-subtle">
               <tr>
-                <td colSpan={8} className="py-8 text-center text-fg-subtle">
-                  No matching class / section found.
-                </td>
+                <th className="px-5 py-2.5">Class / section</th>
+                <th className="px-3 py-2.5 text-right">Total fees</th>
+                <th className="px-3 py-2.5 text-right">Avg discount</th>
+                <th className="px-3 py-2.5 text-right">Final fees</th>
+                <th className="px-3 py-2.5 text-right">Paid</th>
+                <th className="px-3 py-2.5 text-right">Pending</th>
+                <th className="w-44 px-5 py-2.5">Collected</th>
               </tr>
-            ) : (
-              feeRowsFiltered.map((row) => (
-                <tr
-                  key={row.classId}
-                  className="border-b border-line-subtle last:border-0 hover:bg-elev-2"
-                >
-                  <td className="py-3 pr-3 font-semibold text-fg">{row.label}</td>
-                  <td className="py-3 px-2 text-right tabular-nums text-fg-muted">
-                    {formatInr(row.totalFees)}
-                  </td>
-                  <td className="py-3 px-2 text-right tabular-nums text-cyan-700 dark:text-cyan-300">
-                    {row.avgDiscountPercent.toLocaleString("en-IN")}%
-                  </td>
-                  <td className="py-3 px-2 text-right tabular-nums text-amber-800 dark:text-amber-200">
-                    {formatInr(row.finalFees)}
-                  </td>
-                  <td className="py-3 px-2 text-right tabular-nums text-primary">
-                    {formatInr(row.paidFee)}
-                  </td>
-                  <td className="py-3 px-2 text-right tabular-nums text-rose-700 dark:text-rose-300">
-                    {formatInr(row.pendingFee)}
-                  </td>
-                  <td className="py-3 px-2 text-right tabular-nums text-primary">
-                    {row.collectionPercent.toLocaleString("en-IN")}%
-                  </td>
-                  <td className="py-3 pl-2 text-right tabular-nums text-amber-700 dark:text-amber-300">
-                    {row.duePercent.toLocaleString("en-IN")}%
+            </thead>
+            <tbody className="divide-y divide-line-subtle">
+              {feeRowsFiltered.length === 0 ? (
+                <tr>
+                  <td colSpan={7} className="py-10 text-center text-fg-subtle">
+                    No matching class or section.
                   </td>
                 </tr>
-              ))
-            )}
+              ) : (
+                feeRowsFiltered.map((row) => (
+                  <tr key={row.classId + row.label} className="transition-colors hover:bg-elev-2">
+                    <td className="px-5 py-2.5 font-medium text-fg">{row.label}</td>
+                    <td className="px-3 py-2.5 text-right text-fg-muted tabular-nums">{formatInr(row.totalFees)}</td>
+                    <td className="px-3 py-2.5 text-right text-fg-muted tabular-nums">{pct(row.avgDiscountPercent)}</td>
+                    <td className="px-3 py-2.5 text-right text-fg tabular-nums">{formatInr(row.finalFees)}</td>
+                    <td className="px-3 py-2.5 text-right text-fg tabular-nums">{formatInr(row.paidFee)}</td>
+                    <td className={`px-3 py-2.5 text-right tabular-nums ${row.pendingFee > 0 ? "text-fg" : "text-fg-faint"}`}>{formatInr(row.pendingFee)}</td>
+                    <td className="px-5 py-2.5">
+                      <div className="flex items-center gap-2">
+                        <span className="block h-1.5 flex-1 overflow-hidden rounded-full bg-elev-3">
+                          <span className="block h-full rounded-full bg-primary" style={{ width: `${Math.min(100, row.collectionPercent)}%` }} />
+                        </span>
+                        <span className="w-12 text-right text-xs font-medium text-fg tabular-nums">{pct(row.collectionPercent)}</span>
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
             {feeFilteredTotals && feeRowsFiltered.length > 0 ? (
-              <tr className="border-t border-line-strong bg-elev-1 font-semibold">
-                <td className="py-3 pr-3 text-fg">Filtered total</td>
-                <td className="py-3 px-2 text-right tabular-nums">{formatInr(feeFilteredTotals.totalFees)}</td>
-                <td className="py-3 px-2 text-right tabular-nums text-cyan-700 dark:text-cyan-300">
-                  {feeFilteredAvgDiscountPercent.toLocaleString("en-IN")}%
-                </td>
-                <td className="py-3 px-2 text-right tabular-nums">{formatInr(feeFilteredTotals.finalFees)}</td>
-                <td className="py-3 px-2 text-right tabular-nums text-primary">
-                  {formatInr(feeFilteredTotals.paidFee)}
-                </td>
-                <td className="py-3 px-2 text-right tabular-nums text-rose-700 dark:text-rose-300">
-                  {formatInr(feeFilteredTotals.pendingFee)}
-                </td>
-                <td className="py-3 px-2 text-right tabular-nums text-primary">
-                  {feeFilteredCollectionPercent.toLocaleString("en-IN")}%
-                </td>
-                <td className="py-3 pl-2 text-right tabular-nums text-amber-700 dark:text-amber-300">
-                  {feeFilteredDuePercent.toLocaleString("en-IN")}%
-                </td>
-              </tr>
+              <tfoot className="border-t border-line-strong bg-well font-semibold">
+                <tr>
+                  <td className="px-5 py-2.5 text-fg">Total</td>
+                  <td className="px-3 py-2.5 text-right text-fg tabular-nums">{formatInr(feeFilteredTotals.totalFees)}</td>
+                  <td className="px-3 py-2.5 text-right text-fg tabular-nums">{pct(feeFilteredAvgDiscountPercent)}</td>
+                  <td className="px-3 py-2.5 text-right text-fg tabular-nums">{formatInr(feeFilteredTotals.finalFees)}</td>
+                  <td className="px-3 py-2.5 text-right text-fg tabular-nums">{formatInr(feeFilteredTotals.paidFee)}</td>
+                  <td className="px-3 py-2.5 text-right text-fg tabular-nums">{formatInr(feeFilteredTotals.pendingFee)}</td>
+                  <td className="px-5 py-2.5 text-right text-fg tabular-nums">{pct(feeFilteredCollectionPercent)}</td>
+                </tr>
+              </tfoot>
             ) : null}
-          </tbody>
-        </table>
-      </div>
+          </table>
+        </div>
+      </Panel>
     </div>
   );
 }

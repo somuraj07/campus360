@@ -1,5 +1,6 @@
 import { AsyncLocalStorage } from "async_hooks";
 import { PrismaClient } from "@prisma/client";
+import { wantsFreshReads } from "@/lib/cache/freshReads";
 import { bumpTenantCacheVersion } from "@/lib/cache/redis";
 import { logger } from "@/lib/logger";
 
@@ -176,7 +177,26 @@ function stableArgsKey(args: unknown): string {
 
 // Mark reads must not be cached. An in-flight findMany can finish after a save
 // and store the pre-save snapshot, so assigned marks vanish until the TTL expires.
-const UNCACHED_MODELS = new Set(["Mark", "MarkComponent"]);
+//
+// Money, plans and notifications are never cached either. The cache is per server instance and is not
+// cleared by writes on another instance or through the tenant connection (lib/db/tenantClient.ts), so a
+// payment check could act on a balance up to 45 seconds old and a new notification could arrive that late.
+const UNCACHED_MODELS: ReadonlySet<string> = new Set([
+  "Mark",
+  "MarkComponent",
+  "Payment",
+  "PaymentFeeAllocation",
+  "Refund",
+  "StudentFee",
+  "EventRegistration",
+  "ParentSubscription",
+  "SchoolSubscriptionPayment",
+  "SchoolSettings",
+  "TrialKey",
+  "TrialRequest",
+  "Notification",
+  "PushSubscription",
+]);
 
 const READ_OPERATIONS = new Set([
   "findFirst",
@@ -207,7 +227,8 @@ const createPrisma = () => {
           model &&
           !UNCACHED_MODELS.has(model) &&
           READ_OPERATIONS.has(operation) &&
-          !isDeferredCacheInvalidation();
+          !isDeferredCacheInvalidation() &&
+          !wantsFreshReads();
         const cacheKey = canCache ? `pq:${model}:${operation}:${stableArgsKey(args)}` : null;
 
         if (cacheKey) {

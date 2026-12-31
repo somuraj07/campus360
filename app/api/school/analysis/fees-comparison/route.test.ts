@@ -36,6 +36,8 @@ jest.mock("@/lib/school/schoolDashboardServerCache", () => ({
 
 const request = (query = "") => new Request(`http://localhost/api/school/analysis/fees-comparison${query}`);
 
+const RANGES = "?rangeAFrom=2026-04-01&rangeATo=2026-06-30&rangeBFrom=2025-04-01&rangeBTo=2025-06-30";
+
 const adminSession = { user: { id: "u1", role: "SCHOOLADMIN", schoolId: "s1" } };
 
 describe("GET /api/school/analysis/fees-comparison", () => {
@@ -68,11 +70,19 @@ describe("GET /api/school/analysis/fees-comparison", () => {
     expect(json.message).toBe("School not found");
   });
 
+  it("returns 400 when a date is missing or invalid", async () => {
+    mockGetServerSession.mockResolvedValue(adminSession);
+    mockResolveSchoolAdminSchoolId.mockResolvedValue({ schoolId: "s1" });
+    expect((await GET(request())).status).toBe(400);
+    expect((await GET(request(RANGES.replace("2026-04-01", "nope")))).status).toBe(400);
+    expect(mockBuildFeesComparisonReport).not.toHaveBeenCalled();
+  });
+
   it("returns a cached report without recomputing", async () => {
     mockGetServerSession.mockResolvedValue(adminSession);
     mockResolveSchoolAdminSchoolId.mockResolvedValue({ schoolId: "s1" });
     mockGetCached.mockReturnValue({ rangeA: { total: 100 } });
-    const res = await GET(request());
+    const res = await GET(request(RANGES));
     expect(res.status).toBe(200);
     const json = await res.json();
     expect(json).toEqual({ rangeA: { total: 100 } });
@@ -108,7 +118,7 @@ describe("GET /api/school/analysis/fees-comparison", () => {
     mockGetServerSession.mockResolvedValue(adminSession);
     mockResolveSchoolAdminSchoolId.mockResolvedValue({ schoolId: "s1" });
     mockBuildFeesComparisonReport.mockRejectedValue(new Error("DB exploded"));
-    const res = await GET(request());
+    const res = await GET(request(RANGES));
     expect(res.status).toBe(500);
   });
 });

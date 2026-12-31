@@ -1,3 +1,5 @@
+import { RotateCcw } from "lucide-react";
+import { Badge, btnClass } from "../../../../common/ui";
 import type { TransactionItem } from "../../RefundModal";
 import { isOfflinePaymentGateway } from "@/lib/fees/feePaymentGateway";
 
@@ -13,88 +15,84 @@ export function FeeTransactionsTable({
   onRefund: (t: TransactionItem) => void;
 }) {
   return (
-    <div className="-mx-4 hidden overflow-x-auto px-4 sm:block sm:mx-0 sm:px-0">
-      <table className="w-full text-sm min-w-[480px]">
-        <thead>
-          <tr className="text-left text-fg-muted border-b border-line">
-            <th className="pb-3 font-medium">Date</th>
-            <th className="pb-3 font-medium">Student</th>
-            <th className="pb-3 font-medium">Class</th>
-            <th className="pb-3 font-medium">Gateway</th>
-            <th className="pb-3 font-medium">Collected by</th>
-            <th className="pb-3 font-medium">Reference No / UTR</th>
-            <th className="pb-3 font-medium">Amount</th>
-            <th className="pb-3 font-medium">Refunded</th>
-            <th className="pb-3 font-medium text-right">Action</th>
+    <div className="hidden overflow-x-auto sm:block">
+      <table className="w-full min-w-[960px] text-left text-sm">
+        <thead className="border-b border-line bg-well text-[11px] font-semibold uppercase tracking-wider text-fg-subtle">
+          <tr>
+            <th className="px-5 py-2.5">Date</th>
+            <th className="px-3 py-2.5">Student</th>
+            <th className="px-3 py-2.5">Class</th>
+            <th className="px-3 py-2.5">Method</th>
+            <th className="px-3 py-2.5">Collected by</th>
+            <th className="px-3 py-2.5">Ref / UTR</th>
+            <th className="px-3 py-2.5 text-right">Amount</th>
+            <th className="px-3 py-2.5 text-right">Refunded</th>
+            <th className="px-5 py-2.5 text-right">
+              <span className="sr-only">Action</span>
+            </th>
           </tr>
         </thead>
-        <tbody>
-          {transactions.map((t) => (
-            <tr
-              key={t.id}
-              className="border-b border-line-subtle last:border-0 hover:bg-elev-2"
-            >
-              <td className="py-3 text-fg-muted whitespace-nowrap">
-                {new Date(t.createdAt).toLocaleDateString("en-IN", {
-                  day: "2-digit",
-                  month: "short",
-                  year: "numeric",
-                })}
-              </td>
-              <td
-                className="py-3 text-fg font-medium cursor-pointer select-none underline-offset-2 hover:underline"
-                title="Double-click to open student fee details"
-                onMouseEnter={() => onPrefetchStudent(t.student.id)}
-                onDoubleClick={() => onOpenStudent(t.student.id)}
-              >
-                {t.student.user?.name || t.student.admissionNumber || "-"}
-              </td>
-              <td className="py-3 text-fg-muted">
-                {t.student.class
-                  ? `${t.student.class.name}${t.student.class.section ? `-${t.student.class.section}` : ""}`
-                  : "-"}
-              </td>
-              <td className="py-3 text-fg-muted">
-                <div className="flex flex-col">
-                  <span>{t.gateway}</span>
+        <tbody className="divide-y divide-line-subtle">
+          {transactions.map((t) => {
+            const refunded = t.amount - t.refundable;
+            return (
+              <tr key={t.id} className="transition-colors hover:bg-elev-2">
+                <td className="whitespace-nowrap px-5 py-3 text-fg-muted tabular-nums">
+                  {new Date(t.createdAt).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })}
+                </td>
+                <td className="px-3 py-3">
+                  <button
+                    type="button"
+                    className="text-left font-semibold text-fg underline-offset-2 hover:text-primary hover:underline"
+                    title="Open student fee details"
+                    onMouseEnter={() => onPrefetchStudent(t.student.id)}
+                    onFocus={() => onPrefetchStudent(t.student.id)}
+                    onClick={() => onOpenStudent(t.student.id)}
+                  >
+                    {t.student.user?.name || t.student.admissionNumber || "—"}
+                  </button>
+                </td>
+                <td className="whitespace-nowrap px-3 py-3 text-fg-muted">
+                  {t.student.class
+                    ? `${t.student.class.name}${t.student.class.section ? `-${t.student.class.section}` : ""}`
+                    : "—"}
+                </td>
+                <td className="px-3 py-3 text-fg-muted">
+                  <span className="block">{t.gateway}</span>
                   {t.hyperpgStatus ? (
-                    <span className="text-xs text-fg-subtle">
+                    <span className="block text-xs text-fg-subtle">
                       {t.hyperpgStatus}
                       {typeof t.hyperpgStatusId === "number" ? ` (${t.hyperpgStatusId})` : ""}
                     </span>
                   ) : null}
-                </div>
-              </td>
-              <td className="py-3 text-fg-muted">
-                {isOfflinePaymentGateway(t.gateway) ? t.collectedByName || "—" : "—"}
-              </td>
-              <td className="py-3 text-fg-muted break-all">
-                {t.transactionId || "-"}
-              </td>
-              <td className="py-3 text-emerald-700 dark:text-emerald-400">₹{t.amount.toLocaleString()}</td>
-              <td className="py-3">
-                {t.refundable < t.amount ? (
-                  <span className="text-amber-700 dark:text-amber-400">
-                    ₹{(t.amount - t.refundable).toLocaleString()}
-                  </span>
-                ) : (
-                  <span className="text-fg-subtle">-</span>
-                )}
-              </td>
-              <td className="py-3 text-right">
-                {t.refundable > 0 ? (
-                  <button
-                    onClick={() => onRefund(t)}
-                    className="px-3 py-1.5 rounded-lg bg-amber-500/20 text-amber-700 dark:text-amber-400 hover:bg-amber-500/30 text-xs font-medium"
-                  >
-                    Refund
-                  </button>
-                ) : (
-                  <span className="text-fg-subtle text-xs">Full refund</span>
-                )}
-              </td>
-            </tr>
-          ))}
+                </td>
+                <td className="px-3 py-3 text-fg-muted">
+                  {isOfflinePaymentGateway(t.gateway) ? t.collectedByName || "—" : "—"}
+                </td>
+                <td className="max-w-[12rem] break-all px-3 py-3 font-mono text-xs text-fg-muted">{t.transactionId || "—"}</td>
+                <td className="whitespace-nowrap px-3 py-3 text-right font-semibold text-fg tabular-nums">
+                  ₹{t.amount.toLocaleString("en-IN")}
+                </td>
+                <td className="whitespace-nowrap px-3 py-3 text-right tabular-nums">
+                  {refunded > 0 ? (
+                    <span className="text-amber-700 dark:text-amber-400">₹{refunded.toLocaleString("en-IN")}</span>
+                  ) : (
+                    <span className="text-fg-faint">—</span>
+                  )}
+                </td>
+                <td className="px-5 py-3 text-right">
+                  {t.refundable > 0 ? (
+                    <button type="button" onClick={() => onRefund(t)} className={btnClass("secondary", "sm")}>
+                      <RotateCcw size={13} />
+                      Refund
+                    </button>
+                  ) : (
+                    <Badge tone="gold">Refunded</Badge>
+                  )}
+                </td>
+              </tr>
+            );
+          })}
         </tbody>
       </table>
     </div>

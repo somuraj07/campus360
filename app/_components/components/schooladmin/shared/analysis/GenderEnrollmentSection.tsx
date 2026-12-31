@@ -1,4 +1,7 @@
-import { Users, Download } from "lucide-react";
+import { Users, Download, Table2 } from "lucide-react";
+import { Panel, SearchBox, Segmented, btnClass } from "../../../common/ui";
+import { SplitBar } from "../../../common/charts/SplitBar";
+import { ButterflyChart } from "../../../common/charts/ButterflyChart";
 import SelectInput from "../../../common/SelectInput";
 import TimellyLoader from "../../../common/TimellyLoader";
 import type { EnrollmentGroupRow, EnrollmentSectionRow, GenderViewMode } from "./types";
@@ -32,7 +35,7 @@ export function GenderEnrollmentSection({
 }) {
   if (tablesLoading) {
     return (
-      <div className="mt-4 flex min-h-[240px] items-center justify-center rounded-xl border border-line bg-elev-1">
+      <div className="flex min-h-[240px] items-center justify-center rounded-2xl border border-line bg-elev-1">
         <TimellyLoader
           title="Loading student strength"
           steps={["Classes", "Gender counts", "Totals"]}
@@ -43,151 +46,151 @@ export function GenderEnrollmentSection({
     );
   }
 
+  const rowLabel = (row: EnrollmentGroupRow | EnrollmentSectionRow) =>
+    genderViewMode === "SECTION_WISE"
+      ? `${(row as EnrollmentSectionRow).className ?? row.groupLabel}${(row as EnrollmentSectionRow).section ? ` ${(row as EnrollmentSectionRow).section}` : ""}`
+      : row.groupLabel;
+  const totals = enrollmentFilteredTotals ?? { male: 0, female: 0, total: 0 };
+  const notRecorded = Math.max(0, totals.total - totals.male - totals.female);
+
   return (
-    <div className="mt-0 sm:mt-0 rounded-xl sm:rounded-2xl p-4 sm:p-6 bg-elev-2 border border-line">
-      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <div className="flex items-center gap-2">
-            <Users className="w-4 h-4 sm:w-5 sm:h-5 text-sky-700 dark:text-sky-400 shrink-0" />
-            <h3 className="font-semibold text-fg text-sm sm:text-base">
-              Students by class & section (gender)
-            </h3>
+    <div className="space-y-5">
+      <Panel
+        title="Boys and girls"
+        description="Based on the gender saved on each student · follows the filters below"
+        icon={Users}
+      >
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,280px)_minmax(0,1fr)]">
+          <div>
+            <p className="text-[13px] text-fg-subtle">Students</p>
+            <p className="mt-1 text-[34px] font-semibold leading-none tracking-tight text-fg tabular-nums">
+              {totals.total.toLocaleString("en-IN")}
+            </p>
+            <div className="mt-4">
+              <SplitBar
+                segments={[
+                  { key: "m", label: "Boys", value: totals.male, colour: "var(--series-1)" },
+                  { key: "f", label: "Girls", value: totals.female, colour: "var(--series-2)" },
+                  ...(notRecorded > 0 ? [{ key: "o", label: "Not recorded", value: notRecorded, colour: "var(--line-strong)" }] : []),
+                ]}
+              />
+            </div>
           </div>
-          <p className="text-xs sm:text-sm text-fg-subtle mt-1 pl-0 sm:pl-7">
-            Male / female counts follow the gender saved on each student; other or blank genders
-            are included in total only.
-          </p>
-        </div>
-        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:justify-end">
-          <input
-            type="text"
-            value={enrollmentSearch}
-            onChange={(e) => onEnrollmentSearchChange(e.target.value)}
-            placeholder={genderViewMode === "CLASS_WISE" ? "Search class" : "Search class or section"}
-            className="w-full rounded-xl border border-line bg-well px-3 py-2 text-xs text-fg placeholder:text-fg-subtle focus:outline-none focus:ring-1 focus:ring-primary/40 sm:w-[180px] sm:text-sm"
-          />
-          <div className="w-full sm:w-[165px]">
-            <SelectInput
-              value={genderViewMode}
-              onChange={(value) => {
-                onGenderViewModeChange(value as GenderViewMode);
-                onEnrollmentGroupFilterChange("");
-              }}
-              options={[
-                { label: "Class-wise Table", value: "CLASS_WISE" },
-                { label: "Section-wise Table", value: "SECTION_WISE" },
-              ]}
+          <div className="max-h-[420px] overflow-y-auto pr-1">
+            <ButterflyChart
+              leftLabel="Boys"
+              rightLabel="Girls"
+              rows={enrollmentRowsFiltered.map((row) => ({ key: rowLabel(row), label: rowLabel(row), left: row.male, right: row.female }))}
             />
           </div>
-          <div className="w-full sm:w-[165px]">
+        </div>
+      </Panel>
+
+      <Panel
+        title={genderViewMode === "CLASS_WISE" ? "By class" : "By class and section"}
+        description={`${enrollmentRowsFiltered.length} row${enrollmentRowsFiltered.length === 1 ? "" : "s"}`}
+        icon={Table2}
+        bodyClassName="p-0"
+        actions={
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={onExportClassWise} className={btnClass("secondary", "sm")}>
+              <Download size={14} />
+              Class-wise Excel
+            </button>
+            <button type="button" onClick={onExportSectionWise} className={btnClass("secondary", "sm")}>
+              <Download size={14} />
+              Section-wise Excel
+            </button>
+          </div>
+        }
+      >
+        <div className="flex flex-col gap-3 border-b border-line px-5 py-3 sm:flex-row sm:flex-wrap sm:items-center">
+          <SearchBox
+            value={enrollmentSearch}
+            onChange={onEnrollmentSearchChange}
+            placeholder={genderViewMode === "CLASS_WISE" ? "Search class" : "Search class or section"}
+            className="sm:w-56"
+          />
+          <Segmented<GenderViewMode>
+            value={genderViewMode}
+            onChange={(v) => {
+              onGenderViewModeChange(v);
+              onEnrollmentGroupFilterChange("");
+            }}
+            options={[
+              { value: "CLASS_WISE", label: "By class" },
+              { value: "SECTION_WISE", label: "By section" },
+            ]}
+          />
+          <div className="sm:ml-auto sm:w-52">
             <SelectInput
               value={enrollmentGroupFilter}
               onChange={onEnrollmentGroupFilterChange}
               options={[
-                { label: genderViewMode === "CLASS_WISE" ? "All Classes" : "All Class & Section", value: "" },
+                { label: genderViewMode === "CLASS_WISE" ? "All classes" : "All classes & sections", value: "" },
                 ...enrollmentGroupOptions.map((value) => ({ label: value, value })),
               ]}
             />
           </div>
-          <button
-            type="button"
-            onClick={onExportClassWise}
-            className="inline-flex items-center justify-center gap-2 rounded-xl border border-primary/40 bg-primary/15 px-3 py-2 text-xs sm:text-sm font-semibold text-primary hover:bg-primary/25 transition-colors"
-          >
-            <Download className="h-4 w-4" />
-            Export Class-wise Excel
-          </button>
-          <button
-            type="button"
-            onClick={onExportSectionWise}
-            className="inline-flex items-center justify-center gap-2 rounded-xl border border-primary/40 bg-primary/15 px-3 py-2 text-xs sm:text-sm font-semibold text-primary hover:bg-primary/25 transition-colors"
-          >
-            <Download className="h-4 w-4" />
-            Export Section-wise Excel
-          </button>
         </div>
-      </div>
-
-      <div className="-mx-1 overflow-x-auto overscroll-x-contain touch-pan-x pb-1 sm:mx-0">
-        <table className="w-full min-w-[520px] text-left text-sm">
-          <thead>
-            <tr className="border-b border-line text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-fg-muted">
-              {genderViewMode === "CLASS_WISE" ? (
-                <th className="py-3 pr-3 font-medium">Class</th>
-              ) : (
-                <>
-                  <th className="py-3 pr-3 font-medium">Class</th>
-                  <th className="py-3 pr-3 font-medium">Section</th>
-                </>
-              )}
-              <th className="py-3 px-2 text-right font-medium whitespace-nowrap">Male</th>
-              <th className="py-3 px-2 text-right font-medium whitespace-nowrap">Female</th>
-              <th className="py-3 pl-2 text-right font-medium whitespace-nowrap">Total</th>
-            </tr>
-          </thead>
-          <tbody className="text-fg">
-            {enrollmentRowsFiltered.length === 0 ? (
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[520px] text-left text-sm">
+            <thead className="border-b border-line bg-well text-[11px] font-semibold uppercase tracking-wider text-fg-subtle">
               <tr>
-                <td colSpan={genderViewMode === "CLASS_WISE" ? 4 : 5} className="py-8 text-center text-fg-subtle">
-                  No matching class / section found.
-                </td>
+                <th className="px-5 py-2.5">Class</th>
+                {genderViewMode === "SECTION_WISE" ? <th className="px-3 py-2.5">Section</th> : null}
+                <th className="px-3 py-2.5 text-right">
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="h-2 w-2 rounded-sm bg-series-1" aria-hidden />
+                    Boys
+                  </span>
+                </th>
+                <th className="px-3 py-2.5 text-right">
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="h-2 w-2 rounded-sm bg-series-2" aria-hidden />
+                    Girls
+                  </span>
+                </th>
+                <th className="px-5 py-2.5 text-right">Total</th>
               </tr>
-            ) : (
-              enrollmentRowsFiltered.map((row) => {
-                const sectionRow =
-                  genderViewMode === "SECTION_WISE" ? (row as EnrollmentSectionRow) : null;
-                return (
-                <tr
-                  key={sectionRow ? `${sectionRow.className}-${sectionRow.section}` : row.groupLabel}
-                  className="border-b border-line-subtle last:border-0 hover:bg-elev-2"
-                >
-                  {genderViewMode === "CLASS_WISE" ? (
-                    <td className="py-3 pr-3 font-semibold text-fg">{row.groupLabel}</td>
-                  ) : (
-                    <>
-                      <td className="py-3 pr-3 font-semibold text-fg">
-                        {sectionRow?.className ?? row.groupLabel}
-                      </td>
-                      <td className="py-3 pr-3 text-fg">
-                        {sectionRow?.section ?? "—"}
-                      </td>
-                    </>
-                  )}
-                  <td className="py-3 px-2 text-right tabular-nums text-sky-700 dark:text-sky-300">
-                    {row.male.toLocaleString("en-IN")}
-                  </td>
-                  <td className="py-3 px-2 text-right tabular-nums text-fuchsia-700 dark:text-fuchsia-300">
-                    {row.female.toLocaleString("en-IN")}
-                  </td>
-                  <td className="py-3 pl-2 text-right tabular-nums text-fg font-medium">
-                    {row.total.toLocaleString("en-IN")}
+            </thead>
+            <tbody className="divide-y divide-line-subtle">
+              {enrollmentRowsFiltered.length === 0 ? (
+                <tr>
+                  <td colSpan={genderViewMode === "CLASS_WISE" ? 4 : 5} className="py-10 text-center text-fg-subtle">
+                    No matching class or section.
                   </td>
                 </tr>
-                );
-              })
-            )}
+              ) : (
+                enrollmentRowsFiltered.map((row) => {
+                  const sectionRow = genderViewMode === "SECTION_WISE" ? (row as EnrollmentSectionRow) : null;
+                  return (
+                    <tr key={sectionRow ? `${sectionRow.className}-${sectionRow.section}` : row.groupLabel} className="transition-colors hover:bg-elev-2">
+                      <td className="px-5 py-2.5 font-medium text-fg">{sectionRow?.className ?? row.groupLabel}</td>
+                      {sectionRow ? <td className="px-3 py-2.5 text-fg-muted">{sectionRow.section ?? "—"}</td> : null}
+                      <td className="px-3 py-2.5 text-right text-fg tabular-nums">{row.male.toLocaleString("en-IN")}</td>
+                      <td className="px-3 py-2.5 text-right text-fg tabular-nums">{row.female.toLocaleString("en-IN")}</td>
+                      <td className="px-5 py-2.5 text-right font-semibold text-fg tabular-nums">{row.total.toLocaleString("en-IN")}</td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
             {enrollmentFilteredTotals && enrollmentRowsFiltered.length > 0 ? (
-              <tr className="border-t border-line-strong bg-elev-1 font-semibold">
-                <td
-                  className="py-3 pr-3 text-fg"
-                  colSpan={genderViewMode === "CLASS_WISE" ? 1 : 2}
-                >
-                  Filtered total
-                </td>
-                <td className="py-3 px-2 text-right tabular-nums text-sky-700 dark:text-sky-300">
-                  {enrollmentFilteredTotals.male.toLocaleString("en-IN")}
-                </td>
-                <td className="py-3 px-2 text-right tabular-nums text-fuchsia-700 dark:text-fuchsia-300">
-                  {enrollmentFilteredTotals.female.toLocaleString("en-IN")}
-                </td>
-                <td className="py-3 pl-2 text-right tabular-nums text-fg">
-                  {enrollmentFilteredTotals.total.toLocaleString("en-IN")}
-                </td>
-              </tr>
+              <tfoot className="border-t border-line-strong bg-well font-semibold">
+                <tr>
+                  <td className="px-5 py-2.5 text-fg" colSpan={genderViewMode === "CLASS_WISE" ? 1 : 2}>
+                    Total
+                  </td>
+                  <td className="px-3 py-2.5 text-right text-fg tabular-nums">{enrollmentFilteredTotals.male.toLocaleString("en-IN")}</td>
+                  <td className="px-3 py-2.5 text-right text-fg tabular-nums">{enrollmentFilteredTotals.female.toLocaleString("en-IN")}</td>
+                  <td className="px-5 py-2.5 text-right text-fg tabular-nums">{enrollmentFilteredTotals.total.toLocaleString("en-IN")}</td>
+                </tr>
+              </tfoot>
             ) : null}
-          </tbody>
-        </table>
-      </div>
+          </table>
+        </div>
+      </Panel>
     </div>
   );
 }

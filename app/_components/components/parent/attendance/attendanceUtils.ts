@@ -38,43 +38,49 @@ export const WEEK_DAYS = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"] as co
 
 export const STATUS_META: Record<
   DayStatus,
-  { label: string; dotClass: string; cardBg: string; textClass: string }
+  { label: string; dotClass: string; cardBg: string; textClass: string; /** Day marker on the wall calendar. */ discClass: string }
 > = {
   PRESENT: {
     label: "Present",
-    dotClass: "bg-primary/70",
-    cardBg: "bg-primary/20 border border-primary/20",
-    textClass: "text-primary",
+    dotClass: "bg-emerald-500",
+    cardBg: "bg-emerald-500/15 border border-emerald-500/20",
+    textClass: "text-emerald-700 dark:text-emerald-300",
+    discClass: "bg-emerald-500/15 text-emerald-800 dark:text-emerald-200",
   },
   ABSENT: {
     label: "Absent",
-    dotClass: "bg-red-500/70",
-    cardBg: "bg-red-500/20 border border-red-400/20",
+    dotClass: "bg-red-500",
+    cardBg: "bg-red-500/15 border border-red-500/20",
     textClass: "text-red-700 dark:text-red-300",
+    discClass: "bg-red-600 text-white dark:bg-red-500",
   },
   LATE: {
     label: "Late",
-    dotClass: "bg-orange-500/70",
-    cardBg: "bg-orange-500/20 border border-orange-400/20",
+    dotClass: "bg-orange-500",
+    cardBg: "bg-orange-500/15 border border-orange-500/20",
     textClass: "text-orange-700 dark:text-orange-300",
+    discClass: "bg-transparent text-orange-700 ring-2 ring-inset ring-orange-500 dark:text-orange-300",
   },
   HOLIDAY: {
     label: "Holiday",
-    dotClass: "bg-purple-500/70",
-    cardBg: "bg-violet-500/20 border border-violet-300/20",
+    dotClass: "bg-violet-500",
+    cardBg: "bg-violet-500/15 border border-violet-500/20",
     textClass: "text-violet-700 dark:text-violet-300",
+    discClass: "bg-violet-500/15 text-violet-800 dark:text-violet-200",
   },
   WEEKEND: {
     label: "Weekend",
     dotClass: "bg-elev-3",
     cardBg: "bg-elev-2 border border-line",
     textClass: "text-fg-muted",
+    discClass: "bg-transparent text-fg-faint",
   },
   NONE: {
-    label: "No Record",
+    label: "No record",
     dotClass: "bg-elev-2",
     cardBg: "bg-elev-1 border border-line-subtle",
     textClass: "text-fg-subtle",
+    discClass: "bg-transparent text-fg-muted",
   },
 };
 
@@ -253,5 +259,5 @@ export function formatTrend(value: number): string {
 }
 
 export function formatMonthLabel(month: Date): string {
-  return month.toLocaleDateString("en-US", { month: "long", year: "numeric" });
+  return month.toLocaleDateString("en-IN", { month: "long", year: "numeric" });
 }

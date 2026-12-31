@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Download, Search } from "lucide-react";
+import { ClipboardList, Download, FileBarChart } from "lucide-react";
+import { Panel, SearchBox, btnClass, fieldClass, fieldLabelClass } from "../../common/ui";
 import SelectInput from "../../common/SelectInput";
 import InlinePagination from "../schooladmincomponents/InlinePagination";
 import { isInactiveStudentStatus } from "@/lib/students/resolveStudentDisplayClass";
@@ -119,41 +120,37 @@ export default function FeeRecordsTable({ fees, classes }: FeeRecordsTableProps)
     classLabelById,
   });
 
-  return (
-    <section className="rounded-2xl border border-line bg-elev-1 p-4 sm:p-6">
-      <h3 className="text-lg font-semibold mb-4">
-        {`Fee Records (${filteredFees.length}${
-          filteredFees.length > PAGE_SIZE
-            ? ` · rows ${(page - 1) * PAGE_SIZE + 1}–${Math.min(page * PAGE_SIZE, filteredFees.length)}`
-            : ""
-        })`}
-      </h3>
-      <div className="mb-4 rounded-xl border border-line bg-well p-3 sm:p-4">
-        <div className="mb-4 flex flex-col gap-1 border-b border-line pb-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <p className="text-sm font-semibold text-fg">Day report</p>
-            <p className="mt-0.5 text-xs text-fg-muted">
-              Choose a from date and a to date, then download the collections for that range.
-            </p>
-          </div>
-        </div>
+  const rangeLabel =
+    filteredFees.length > PAGE_SIZE
+      ? `Showing ${(page - 1) * PAGE_SIZE + 1}–${Math.min(page * PAGE_SIZE, filteredFees.length)} of ${filteredFees.length.toLocaleString("en-IN")}`
+      : `${filteredFees.length.toLocaleString("en-IN")} student${filteredFees.length === 1 ? "" : "s"}`;
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <SelectInput
-            label="Report period"
-            value={reportPeriod}
-            onChange={(value) => setReportPeriod(value as ReportPeriod)}
-            options={[
-              { label: "Date Range", value: "DAY_WISE" },
-              { label: "Month Wise", value: "MONTH_WISE" },
-              { label: "Year Wise", value: "YEAR_WISE" },
-              { label: "Academic Year Wise", value: "ACADEMIC_YEAR_WISE" },
-            ]}
-          />
+  return (
+    <div className="space-y-5">
+      {/* Reports */}
+      <Panel
+        title="Collection report"
+        description="Download collections for a period. Class and student-status filters from the table below also apply."
+        icon={FileBarChart}
+      >
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-12 lg:items-end">
+          <div className="lg:col-span-3">
+            <SelectInput
+              label="Period"
+              value={reportPeriod}
+              onChange={(value) => setReportPeriod(value as ReportPeriod)}
+              options={[
+                { label: "Date range", value: "DAY_WISE" },
+                { label: "Month", value: "MONTH_WISE" },
+                { label: "Calendar year", value: "YEAR_WISE" },
+                { label: "Academic year", value: "ACADEMIC_YEAR_WISE" },
+              ]}
+            />
+          </div>
           {reportPeriod === "DAY_WISE" && (
             <>
-              <div className="flex flex-col gap-1">
-                <label className="text-xs font-medium text-fg-muted">From date</label>
+              <label className="block lg:col-span-2">
+                <span className={fieldLabelClass}>From</span>
                 <input
                   type="date"
                   value={reportDateFrom}
@@ -163,11 +160,11 @@ export default function FeeRecordsTable({ fees, classes }: FeeRecordsTableProps)
                     setReportDateFrom(next);
                     if (reportDateTo && next > reportDateTo) setReportDateTo(next);
                   }}
-                  className="h-11 w-full rounded-lg border px-3.5 border-line-strong bg-surface text-sm text-fg placeholder:text-fg-faint transition focus:border-primary focus:outline-none focus:ring-4 focus:ring-primary/10"
+                  className={fieldClass}
                 />
-              </div>
-              <div className="flex flex-col gap-1">
-                <label className="text-xs font-medium text-fg-muted">To date</label>
+              </label>
+              <label className="block lg:col-span-2">
+                <span className={fieldLabelClass}>To</span>
                 <input
                   type="date"
                   value={reportDateTo}
@@ -177,149 +174,139 @@ export default function FeeRecordsTable({ fees, classes }: FeeRecordsTableProps)
                     setReportDateTo(next);
                     if (reportDateFrom && next < reportDateFrom) setReportDateFrom(next);
                   }}
-                  className="h-11 w-full rounded-lg border px-3.5 border-line-strong bg-surface text-sm text-fg placeholder:text-fg-faint transition focus:border-primary focus:outline-none focus:ring-4 focus:ring-primary/10"
+                  className={fieldClass}
                 />
-              </div>
+              </label>
             </>
           )}
           {reportPeriod === "MONTH_WISE" && (
-            <div className="flex flex-col gap-1">
-              <label className="text-xs font-medium text-fg-muted">Month</label>
-              <input
-                type="month"
-                value={reportMonth}
-                onChange={(e) => setReportMonth(e.target.value)}
-                className="h-11 w-full rounded-lg border px-3.5 border-line-strong bg-surface text-sm text-fg placeholder:text-fg-faint transition focus:border-primary focus:outline-none focus:ring-4 focus:ring-primary/10"
-              />
-            </div>
+            <label className="block lg:col-span-4">
+              <span className={fieldLabelClass}>Month</span>
+              <input type="month" value={reportMonth} onChange={(e) => setReportMonth(e.target.value)} className={fieldClass} />
+            </label>
           )}
           {reportPeriod === "YEAR_WISE" && (
-            <div className="flex flex-col gap-1">
-              <label className="text-xs font-medium text-fg-muted">Year</label>
+            <label className="block lg:col-span-4">
+              <span className={fieldLabelClass}>Year</span>
               <input
                 type="number"
                 min={2000}
                 max={2100}
                 value={reportYear}
                 onChange={(e) => setReportYear(e.target.value)}
-                className="h-11 w-full rounded-lg border px-3.5 border-line-strong bg-surface text-sm text-fg placeholder:text-fg-faint transition focus:border-primary focus:outline-none focus:ring-4 focus:ring-primary/10"
+                className={fieldClass}
                 placeholder="e.g. 2026"
               />
-            </div>
+            </label>
           )}
           {reportPeriod === "ACADEMIC_YEAR_WISE" && (
-            <div className="flex flex-col gap-1">
-              <label className="text-xs font-medium text-fg-muted">Academic year</label>
+            <label className="block lg:col-span-4">
+              <span className={fieldLabelClass}>Academic year</span>
               <input
                 type="text"
                 value={academicYear}
                 onChange={(e) => setAcademicYear(e.target.value)}
-                className="h-11 w-full rounded-lg border px-3.5 border-line-strong bg-surface text-sm text-fg placeholder:text-fg-faint transition focus:border-primary focus:outline-none focus:ring-4 focus:ring-primary/10"
+                className={fieldClass}
                 placeholder="e.g. 2025-2026"
               />
-            </div>
+            </label>
           )}
-        </div>
-
-        <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
-          <SelectInput
-            label="Export format"
-            value={exportFormat}
-            onChange={(value) => setExportFormat(value as ExportFormat)}
-            options={[
-              { label: "Excel (.xlsx)", value: "xlsx" },
-              { label: "CSV (.csv)", value: "csv" },
-              { label: "PDF (.pdf)", value: "pdf" },
-            ]}
-          />
+          <div className="lg:col-span-2">
+            <SelectInput
+              label="Fee head"
+              value={selectedHead}
+              onChange={setSelectedHead}
+              options={[
+                { label: "All fee heads", value: "" },
+                ...feeHeadOptions.map((name) => ({ label: name, value: name })),
+              ]}
+            />
+          </div>
+          <div className="lg:col-span-1">
+            <SelectInput
+              label="Format"
+              value={exportFormat}
+              onChange={(value) => setExportFormat(value as ExportFormat)}
+              options={[
+                { label: "Excel", value: "xlsx" },
+                { label: "CSV", value: "csv" },
+                { label: "PDF", value: "pdf" },
+              ]}
+            />
+          </div>
           <button
             type="button"
             onClick={() => void exportFinalTemplate()}
             disabled={feeDueExporting}
-            className="inline-flex h-[42px] w-full items-center justify-center gap-2 self-end rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm font-medium text-amber-700 dark:text-amber-300 hover:bg-amber-500/20 disabled:opacity-50 sm:h-auto sm:min-h-[42px]"
+            className={`${btnClass("primary")} h-11 lg:col-span-2`}
           >
             <Download size={16} />
-            {feeDueExporting ? "Preparing…" : "Export Fee Report"}
+            {feeDueExporting ? "Preparing…" : "Download"}
           </button>
         </div>
-      </div>
-      <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-        <div className="relative min-w-0 flex-1 sm:min-w-[180px]">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-fg-subtle" size={18} />
-          <input
-            type="text"
-            value={searchName}
-            onChange={(e) => setSearchName(e.target.value)}
-            placeholder="Name or ID..."
-            className="h-10 w-full rounded-lg border pl-10 pr-3 border-line-strong bg-surface text-sm text-fg placeholder:text-fg-faint transition focus:border-primary focus:outline-none focus:ring-4 focus:ring-primary/10"
-          />
+
+        <div className="mt-4 flex flex-col gap-2 border-t border-line pt-4 sm:flex-row sm:flex-wrap sm:items-center">
+          <span className="text-xs font-medium text-fg-subtle sm:mr-1">More exports</span>
+          <button
+            type="button"
+            onClick={() => void exportFeeDueReport()}
+            disabled={feeDueExporting}
+            className={btnClass("secondary", "sm")}
+          >
+            <Download size={14} />
+            {feeDueExporting ? "Exporting…" : "Fee due report (Excel)"}
+          </button>
+          <button type="button" onClick={() => void exportAllClasses()} disabled={feeDueExporting} className={btnClass("secondary", "sm")}>
+            <Download size={14} />
+            All classes
+          </button>
+          <button
+            type="button"
+            onClick={() => void exportSelectedClass()}
+            disabled={feeDueExporting || !selectedClass}
+            title={selectedClass ? undefined : "Pick a class in the table filters first"}
+            className={btnClass("secondary", "sm")}
+          >
+            <Download size={14} />
+            Selected class
+          </button>
         </div>
-        <div className="w-full sm:w-auto sm:min-w-[220px]">
+      </Panel>
+
+      {/* Records */}
+      <Panel title="Student fee records" description={rangeLabel} icon={ClipboardList} bodyClassName="p-0">
+        <div className="grid grid-cols-1 gap-3 border-b border-line px-5 py-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="sm:col-span-2">
+            <SearchBox value={searchName} onChange={setSearchName} placeholder="Search by student name" className="[&_input]:h-11" />
+          </div>
           <SelectInput
             value={selectedClass}
             onChange={setSelectedClass}
             options={[
-              { label: "All Classes", value: "" },
+              { label: "All classes", value: "" },
               ...classes.map((c) => ({
                 label: `${c.name}${c.section ? `-${c.section}` : ""}`,
                 value: c.id,
               })),
             ]}
           />
-        </div>
-        <div className="w-full sm:w-auto sm:min-w-[190px]">
           <SelectInput
             value={studentStatusFilter}
             onChange={(value) => setStudentStatusFilter(value as StudentStatusFilter)}
             options={[
-              { label: "Active Students", value: "Active" },
-              { label: "Inactive Students", value: "Inactive" },
-              { label: "All Students", value: "All" },
+              { label: "Active students", value: "Active" },
+              { label: "Inactive students", value: "Inactive" },
+              { label: "All students", value: "All" },
             ]}
           />
         </div>
-        <div className="w-full sm:w-auto sm:min-w-[220px]">
-          <SelectInput
-            value={selectedHead}
-            onChange={setSelectedHead}
-            options={[
-              { label: "All Fee Heads", value: "" },
-              ...feeHeadOptions.map((name) => ({ label: name, value: name })),
-            ]}
-          />
-        </div>
-        <button
-          type="button"
-          onClick={() => void exportFeeDueReport()}
-          disabled={feeDueExporting}
-          className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-line-strong bg-surface px-4 text-sm font-semibold text-fg transition-colors hover:bg-elev-2 disabled:cursor-not-allowed disabled:opacity-55"
-        >
-          <Download size={16} />
-          {feeDueExporting ? "Exporting…" : "Fee Due Report (Excel)"}
-        </button>
-        <button
-          type="button"
-          onClick={() => void exportAllClasses()}
-          disabled={feeDueExporting}
-          className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-line-strong bg-surface px-4 text-sm font-semibold text-fg transition-colors hover:bg-elev-2 disabled:cursor-not-allowed disabled:opacity-55"
-        >
-          <Download size={16} />
-          Export All Classes
-        </button>
-        <button
-          type="button"
-          onClick={() => void exportSelectedClass()}
-          disabled={feeDueExporting}
-          className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-line-strong bg-surface px-4 text-sm font-semibold text-fg transition-colors hover:bg-elev-2 disabled:cursor-not-allowed disabled:opacity-55"
-        >
-          <Download size={16} />
-          Export Class-wise
-        </button>
-      </div>
-      <FeeRecordsRows paginatedFees={paginatedFees} router={router} />
-      <div className="mt-4">
-        <InlinePagination page={page} totalPages={totalPages} onChange={setPage} />
-      </div>
-    </section>
+        <FeeRecordsRows paginatedFees={paginatedFees} router={router} />
+        {totalPages > 1 ? (
+          <div className="border-t border-line px-5 py-3">
+            <InlinePagination page={page} totalPages={totalPages} onChange={setPage} />
+          </div>
+        ) : null}
+      </Panel>
+    </div>
   );
 }

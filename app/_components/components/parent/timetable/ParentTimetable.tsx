@@ -2,38 +2,50 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSession } from "next-auth/react";
-import { BookOpen, CalendarDays, Clock, Coffee, GraduationCap, UserRound } from "lucide-react";
-import PageHeader from "../../common/PageHeader";
+import { BookOpen, CalendarDays, Coffee, MapPin, UserRound } from "lucide-react";
 import ParentTimellyLoader from "../ParentTimellyLoader";
 import type { TimetableEntry, TimetablePayload } from "../../timetable/TimetableGrid";
 import { fetchMyTimetable } from "@/lib/api/timetable";
+import { Alert, Badge, EmptyState, Segmented } from "../../common/ui";
+import { Sheet, DiaryPage, DiaryHeader } from "../kit/diary";
+import { useParentT } from "@/app/_components/i18n/parent/ParentI18n";
+import { weekdayName } from "@/app/_components/i18n/parent/format";
 
 const DAY_ORDER = [1, 2, 3, 4, 5, 6, 0];
-const DAY_LABELS: Record<number, string> = {
-  0: "Sunday",
-  1: "Monday",
-  2: "Tuesday",
-  3: "Wednesday",
-  4: "Thursday",
-  5: "Friday",
-  6: "Saturday",
-};
-
 const timetableCache = new Map<string, TimetablePayload>();
 
 function classLabel(timetable: TimetablePayload) {
-  const classRow = timetable?.class;
-  if (!classRow) return "Your child's class";
-  return `${classRow.name ?? "Class"}${classRow.section ? ` - ${classRow.section}` : ""}`;
+  const c = timetable?.class;
+  if (!c) return "";
+  return `${c.name ?? "Class"}${c.section ? ` - ${c.section}` : ""}`;
+}
+
+function toMinutes(t: string) {
+  const m = /^(\d{1,2}):(\d{2})/.exec(t ?? "");
+  return m ? Number(m[1]) * 60 + Number(m[2]) : NaN;
+}
+
+function useNowMinutes() {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const id = setInterval(() => setNow(new Date()), 60_000);
+    return () => clearInterval(id);
+  }, []);
+  return { day: now.getDay(), minutes: now.getHours() * 60 + now.getMinutes() };
 }
 
 export default function ParentTimetableTab() {
   const { data: session } = useSession();
+  const { t, locale } = useParentT();
+  const dayName = (d: number, style: "long" | "short" = "long") => weekdayName(d, locale, style);
   const studentId = session?.user?.studentId ?? "current";
   const cached = timetableCache.get(studentId);
   const [timetable, setTimetable] = useState<TimetablePayload>(cached ?? null);
   const [loading, setLoading] = useState(!cached);
   const [error, setError] = useState<string | null>(null);
+  const [view, setView] = useState<"day" | "week">("day");
+  const now = useNowMinutes();
+  const [selectedDay, setSelectedDay] = useState<number>(() => new Date().getDay());
 
   const loadTimetable = useCallback(async () => {
     if (timetableCache.has(studentId)) {
@@ -41,15 +53,14 @@ export default function ParentTimetableTab() {
       setLoading(false);
       return;
     }
-
     setLoading(true);
     setError(null);
     try {
       const { ok, data } = await fetchMyTimetable();
       if (!ok) throw new Error(data.message || "Failed to load timetable");
-      const nextTimetable = (data.timetable ?? null) as TimetablePayload;
-      timetableCache.set(studentId, nextTimetable);
-      setTimetable(nextTimetable);
+      const next = (data.timetable ?? null) as TimetablePayload;
+      timetableCache.set(studentId, next);
+      setTimetable(next);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load timetable");
     } finally {
@@ -68,187 +79,245 @@ export default function ParentTimetableTab() {
       grouped.set(entry.dayOfWeek, [...(grouped.get(entry.dayOfWeek) ?? []), entry]);
     }
     for (const [day, entries] of grouped) {
-      grouped.set(
-        day,
-        entries.sort((a, b) => a.slotOrder - b.slotOrder || a.startTime.localeCompare(b.startTime))
-      );
+      grouped.set(day, entries.sort((a, b) => a.slotOrder - b.slotOrder || a.startTime.localeCompare(b.startTime)));
     }
     return grouped;
   }, [timetable]);
 
-  const totalPeriods = useMemo(
-    () => (timetable?.entries ?? []).filter((entry) => entry.slotType !== "BREAK").length,
-    [timetable]
-  );
-  const totalBreaks = useMemo(
-    () => (timetable?.entries ?? []).filter((entry) => entry.slotType === "BREAK").length,
-    [timetable]
-  );
-  const activeDays = useMemo(
-    () => DAY_ORDER.filter((day) => (entriesByDay.get(day)?.length ?? 0) > 0),
-    [entriesByDay]
+  const activeDays = useMemo(() => DAY_ORDER.filter((d) => (entriesByDay.get(d)?.length ?? 0) > 0), [entriesByDay]);
+
+  // If today has no classes (e.g. Sunday), open on the first school day instead.
+  useEffect(() => {
+    if (activeDays.length && !activeDays.includes(selectedDay)) {
+      const nextDay = DAY_ORDER.slice(DAY_ORDER.indexOf(now.day) + 1).concat(DAY_ORDER).find((d) => activeDays.includes(d));
+      setSelectedDay(nextDay ?? activeDays[0]);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only re-pick when the set of school days changes
+  }, [activeDays]);
+
+  const header = (
+    <DiaryHeader
+      eyebrow={t("common.yourChild")}
+      title={t("nav.timetable")}
+      description={timetable?.class ? t("tt.desc", { cls: classLabel(timetable) }) : t("tt.descGeneric")}
+      actions={
+        activeDays.length ? (
+          <Segmented
+            value={view}
+            onChange={setView}
+            options={[
+              { value: "day", label: t("tt.day") },
+              { value: "week", label: t("tt.week") },
+            ]}
+          />
+        ) : null
+      }
+    />
   );
 
   if (loading) {
     return (
-      <main className="min-h-screen p-4 sm:p-8 flex items-center justify-center">
-        <ParentTimellyLoader preset="shell" className="w-full max-w-2xl" />
-      </main>
+      <DiaryPage>
+        {header}
+        <ParentTimellyLoader preset="shell" className="w-full" />
+      </DiaryPage>
     );
   }
 
   if (!timetable || (timetable.entries ?? []).length === 0) {
     return (
-      <main className="min-h-screen space-y-5 text-fg">
-        <PageHeader eyebrow="Your child" title="Timetable" subtitle="Your child's class timetable will appear here." />
-        {error ? (
-          <div className="rounded-2xl border border-red-400/25 bg-red-500/10 p-4 text-sm text-red-800 dark:text-red-100">
-            {error}
-          </div>
-        ) : null}
-        <div className="rounded-2xl border border-dashed border-line bg-elev-1 p-8 text-center">
-          <CalendarDays className="mx-auto mb-3 h-10 w-10 text-primary" />
-          <h3 className="text-lg font-semibold">No timetable published yet</h3>
-          <p className="mx-auto mt-2 max-w-md text-sm text-fg-muted">
-            Once the school publishes the timetable for {classLabel(timetable)}, it will show here automatically.
-          </p>
-        </div>
-      </main>
+      <DiaryPage>
+        {header}
+        {error ? <Alert tone="error">{t("common.loadFailed")}</Alert> : null}
+        <Sheet>
+          <EmptyState
+            icon={CalendarDays}
+            title={t("tt.emptyTitle")}
+            description={t("tt.emptyDesc")}
+          />
+        </Sheet>
+      </DiaryPage>
     );
   }
 
+  const dayEntries = entriesByDay.get(selectedDay) ?? [];
+  const isToday = selectedDay === now.day;
+  const periodCount = dayEntries.filter((e) => e.slotType !== "BREAK").length;
+
   return (
-    <main className="min-h-screen space-y-5 pb-6 text-fg sm:space-y-6">
-      <PageHeader
-        eyebrow="Your child"
-        title="Timetable"
-        subtitle={`Showing only ${classLabel(timetable)} timetable for your child.`}
-      />
-      {error ? (
-        <div className="rounded-2xl border border-red-400/25 bg-red-500/10 p-4 text-sm text-red-800 dark:text-red-100">
-          {error}
-        </div>
-      ) : null}
+    <DiaryPage>
+      {header}
+      {error ? <Alert tone="error">{t("common.loadFailed")}</Alert> : null}
 
-      <section className="overflow-hidden rounded-2xl border border-primary/15 bg-linear-to-br from-primary/15 via-white/5 to-cyan-300/10 p-5 shadow-card shadow-black/20 sm:p-6">
-        <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
-          <div>
-            <div className="inline-flex items-center gap-2 rounded-full border border-primary/20 bg-well px-3 py-1 text-xs font-semibold text-primary">
-              <GraduationCap className="h-3.5 w-3.5" />
-              {classLabel(timetable)}
-            </div>
-            <h2 className="mt-3 text-2xl font-bold tracking-tight sm:text-3xl">
-              Weekly Class Timetable
-            </h2>
-            <p className="mt-2 max-w-2xl text-sm text-fg-muted">
-              Periods, breaks, teachers and timings are arranged day-wise for quick parent view.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-3 gap-2 text-center sm:min-w-[360px]">
-            <div className="rounded-2xl border border-line bg-well p-3">
-              <div className="text-xl font-bold text-fg">{activeDays.length}</div>
-              <div className="text-[11px] uppercase tracking-wide text-fg-subtle">Days</div>
-            </div>
-            <div className="rounded-2xl border border-line bg-well p-3">
-              <div className="text-xl font-bold text-primary">{totalPeriods}</div>
-              <div className="text-[11px] uppercase tracking-wide text-fg-subtle">Periods</div>
-            </div>
-            <div className="rounded-2xl border border-line bg-well p-3">
-              <div className="text-xl font-bold text-amber-800 dark:text-amber-200">{totalBreaks}</div>
-              <div className="text-[11px] uppercase tracking-wide text-fg-subtle">Breaks</div>
+      {view === "day" ? (
+        <>
+          {/* Day strip — scrolls sideways on phones */}
+          <div className="-mx-3 overflow-x-auto px-3 no-scrollbar sm:mx-0 sm:px-0">
+            <div className="flex gap-2">
+              {activeDays.map((d) => {
+                const active = d === selectedDay;
+                const count = (entriesByDay.get(d) ?? []).filter((e) => e.slotType !== "BREAK").length;
+                return (
+                  <button
+                    key={d}
+                    type="button"
+                    onClick={() => setSelectedDay(d)}
+                    aria-pressed={active}
+                    className={`flex min-w-[4.5rem] shrink-0 flex-col items-center rounded-xl border px-3 py-2.5 transition sm:min-w-[6rem] ${
+                      active
+                        ? "border-primary bg-primary text-on-primary shadow-sm"
+                        : "border-line bg-elev-1 text-fg hover:bg-elev-2"
+                    }`}
+                  >
+                    <span className="font-display text-[17px] font-medium leading-tight">{dayName(d, "short")}</span>
+                    <span className={`text-[11px] ${active ? "text-on-primary/80" : "text-fg-subtle"}`}>
+                      {d === now.day ? t("common.today") : t("tt.periods", { n: count })}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
           </div>
-        </div>
-      </section>
 
-      <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7">
-        {DAY_ORDER.map((day) => {
-          const count = entriesByDay.get(day)?.length ?? 0;
-          const hasClass = count > 0;
-          return (
-            <div
-              key={day}
-              className={`rounded-2xl border p-4 ${
-                hasClass
-                  ? "border-primary/20 bg-primary/10"
-                  : "border-line bg-elev-1"
-              }`}
-            >
-              <div className="text-sm font-semibold">{DAY_LABELS[day]}</div>
-              <div className="mt-1 text-xs text-fg-subtle">
-                {hasClass ? `${count} item${count === 1 ? "" : "s"}` : "No class"}
-              </div>
-            </div>
-          );
-        })}
-      </section>
-
-      <section className="grid gap-5 xl:grid-cols-2">
-        {activeDays.map((day) => {
-          const dayEntries = entriesByDay.get(day) ?? [];
-          return (
-            <div key={day} className="overflow-hidden rounded-2xl border border-line bg-well">
-              <div className="flex items-center justify-between border-b border-line bg-elev-1 px-5 py-4">
-                <div>
-                  <h3 className="text-lg font-semibold">{DAY_LABELS[day]}</h3>
-                  <p className="text-xs text-fg-subtle">{dayEntries.length} scheduled item{dayEntries.length === 1 ? "" : "s"}</p>
-                </div>
-                <CalendarDays className="h-5 w-5 text-primary" />
-              </div>
-
-              <div className="space-y-3 p-4">
-                {dayEntries.map((entry) => {
-                  const isBreak = entry.slotType === "BREAK";
-                  return (
-                    <article
-                      key={`${entry.dayOfWeek}-${entry.slotOrder}-${entry.startTime}`}
-                      className={`rounded-2xl border p-4 ${
-                        isBreak
-                          ? "border-amber-300/20 bg-amber-300/10"
-                          : "border-primary/15 bg-elev-1"
-                      }`}
+          <Sheet
+            title={dayName(selectedDay)}
+            description={`${t("tt.periods", { n: periodCount })}${
+              dayEntries.length ? ` · ${dayEntries[0].startTime} – ${dayEntries[dayEntries.length - 1].endTime}` : ""
+            }`}
+            icon={CalendarDays}
+            actions={isToday ? <Badge tone="green" dot>{t("common.today")}</Badge> : null}
+            bodyClassName=""
+          >
+            <ol className="relative px-4 py-4 sm:px-5">
+              {dayEntries.map((entry, i) => {
+                const isBreak = entry.slotType === "BREAK";
+                const start = toMinutes(entry.startTime);
+                const end = toMinutes(entry.endTime);
+                const live = isToday && now.minutes >= start && now.minutes < end;
+                const past = isToday && now.minutes >= end;
+                return (
+                  <li key={`${entry.dayOfWeek}-${entry.slotOrder}-${entry.startTime}`} className="relative flex gap-3 pb-3 last:pb-0 sm:gap-4">
+                    {/* time rail */}
+                    <div className="w-12 shrink-0 pt-3 text-right sm:w-14">
+                      <p className={`font-mono text-[13px] font-medium tabular-nums ${past ? "text-fg-faint" : "text-fg"}`}>{entry.startTime}</p>
+                      <p className="font-mono text-[11px] tabular-nums text-fg-faint">{entry.endTime}</p>
+                    </div>
+                    <div className="relative flex flex-col items-center">
+                      <span
+                        className={`mt-4 h-2.5 w-2.5 shrink-0 rounded-full ring-4 ring-elev-1 ${
+                          live ? "bg-emerald-500" : isBreak ? "bg-amber-400" : past ? "bg-fg-faint" : "bg-primary"
+                        }`}
+                      />
+                      {i < dayEntries.length - 1 && <span className="w-px flex-1 bg-line" aria-hidden />}
+                    </div>
+                    <div
+                      className={`min-w-0 flex-1 rounded-xl border px-3.5 py-3 ${
+                        live
+                          ? "border-emerald-500/40 bg-emerald-500/5"
+                          : isBreak
+                            ? "border-dashed border-amber-400/40 bg-amber-400/5"
+                            : "border-line bg-surface"
+                      } ${past ? "opacity-60" : ""}`}
                     >
-                      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-2">
-                            <span
-                              className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl ${
-                                isBreak ? "bg-amber-300/15 text-amber-800 dark:text-amber-100" : "bg-primary/15 text-primary"
-                              }`}
-                            >
-                              {isBreak ? <Coffee className="h-4 w-4" /> : <BookOpen className="h-4 w-4" />}
+                      <div className="flex items-start justify-between gap-2">
+                        <p className="flex min-w-0 items-center gap-2 text-[15px] font-semibold text-fg">
+                          {isBreak ? (
+                            <Coffee size={15} className="shrink-0 text-amber-600 dark:text-amber-300" />
+                          ) : (
+                            <BookOpen size={15} className="shrink-0 text-primary" />
+                          )}
+                          <span className="truncate">{isBreak ? t("tt.break") : entry.subject || entry.title}</span>
+                        </p>
+                        {live && <Badge tone="green" dot>{t("tt.now")}</Badge>}
+                      </div>
+                      {!isBreak && (
+                        <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-xs text-fg-subtle">
+                          <span className="inline-flex items-center gap-1">
+                            <UserRound size={12} aria-hidden />
+                            {entry.teacher?.name || t("tt.noTeacher")}
+                          </span>
+                          {entry.room && (
+                            <span className="inline-flex items-center gap-1">
+                              <MapPin size={12} aria-hidden />
+                              {entry.room}
                             </span>
-                            <div className="min-w-0">
-                              <h4 className="truncate text-base font-semibold">{entry.title}</h4>
-                              <p className="text-xs text-fg-subtle">{isBreak ? "Break" : entry.subject || "Period"}</p>
-                            </div>
-                          </div>
+                          )}
                         </div>
-                        <div className="inline-flex items-center gap-2 rounded-full bg-well px-3 py-1.5 text-xs text-fg-muted">
-                          <Clock className="h-3.5 w-3.5" />
-                          {entry.startTime} - {entry.endTime}
-                        </div>
-                      </div>
+                      )}
+                      {isBreak && entry.title && entry.title.toLowerCase() !== "break" && (
+                        <p className="mt-0.5 text-xs text-fg-subtle">{entry.title}</p>
+                      )}
+                    </div>
+                  </li>
+                );
+              })}
+            </ol>
+          </Sheet>
+        </>
+      ) : (
+        <WeekGrid activeDays={activeDays} entriesByDay={entriesByDay} today={now.day} dayName={dayName} />
+      )}
+    </DiaryPage>
+  );
+}
 
-                      <div className="mt-4 grid gap-2 text-xs text-fg-muted sm:grid-cols-2">
-                        <div className="inline-flex items-center gap-2 rounded-xl bg-elev-1 px-3 py-2">
-                          <UserRound className="h-3.5 w-3.5 text-fg-subtle" />
-                          {entry.teacher?.name || "Teacher not assigned"}
-                        </div>
-                        <div className="inline-flex items-center gap-2 rounded-xl bg-elev-1 px-3 py-2">
-                          <GraduationCap className="h-3.5 w-3.5 text-fg-subtle" />
-                          {entry.room || classLabel(timetable)}
-                        </div>
-                      </div>
-                    </article>
+/** Slots × days table. Rows are slot positions (slotOrder), so breaks line up across days. */
+function WeekGrid({
+  activeDays,
+  entriesByDay,
+  today,
+  dayName,
+}: {
+  activeDays: number[];
+  entriesByDay: Map<number, TimetableEntry[]>;
+  today: number;
+  dayName: (d: number, style?: "long" | "short") => string;
+}) {
+  const { t } = useParentT();
+  const slots = Array.from(
+    new Set(activeDays.flatMap((d) => (entriesByDay.get(d) ?? []).map((e) => e.slotOrder)))
+  ).sort((a, b) => a - b);
+
+  return (
+    <Sheet title={t("tt.weekTitle")} description={t("tt.weekDesc")} icon={CalendarDays} bodyClassName="">
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[720px] border-separate border-spacing-0 text-left text-sm">
+          <thead>
+            <tr className="bg-well text-xs font-medium text-fg-subtle">
+              <th className="sticky left-0 z-10 w-16 border-b border-line bg-well px-3 py-2.5">#</th>
+              {activeDays.map((d) => (
+                <th key={d} className={`border-b border-line px-3 py-2.5 ${d === today ? "text-primary" : ""}`}>
+                  {dayName(d, "short")}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {slots.map((slot) => (
+              <tr key={slot}>
+                <td className="sticky left-0 z-10 border-b border-line-subtle bg-elev-1 px-3 py-2 text-xs font-semibold text-fg-subtle tabular-nums">
+                  {slot}
+                </td>
+                {activeDays.map((d) => {
+                  const e = (entriesByDay.get(d) ?? []).find((x) => x.slotOrder === slot);
+                  if (!e) return <td key={d} className="border-b border-line-subtle px-3 py-2 text-fg-faint">—</td>;
+                  const isBreak = e.slotType === "BREAK";
+                  return (
+                    <td key={d} className={`border-b border-line-subtle px-3 py-2 align-top ${d === today ? "bg-primary/[0.04]" : ""}`}>
+                      <p className={`truncate font-medium ${isBreak ? "text-amber-700 dark:text-amber-300" : "text-fg"}`}>
+                        {isBreak ? t("tt.break") : e.subject || e.title}
+                      </p>
+                      <p className="text-[11px] tabular-nums text-fg-subtle">
+                        {e.startTime}–{e.endTime}
+                      </p>
+                    </td>
                   );
                 })}
-              </div>
-            </div>
-          );
-        })}
-      </section>
-    </main>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </Sheet>
   );
 }

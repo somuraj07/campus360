@@ -18,6 +18,10 @@ export const FEES_SECTIONS: { slug: string; label: string; title: string; descri
   { slug: "bulk-fee-edit", label: "Bulk Fee Edit", title: "Bulk Fee Edit", description: "Change fee amounts for many students at once" },
 ];
 
+export function feesSectionHref(slug: string) {
+  return slug ? `/schooladmin/fees/${slug}` : "/schooladmin/fees";
+}
+
 export function feesSectionMeta(pathname: string | null) {
   const slug = (pathname ?? "").replace(/^\/schooladmin\/fees\/?/, "").split("/")[0] ?? "";
   return FEES_SECTIONS.find((s) => s.slug === slug) ?? FEES_SECTIONS[0];
@@ -32,7 +36,7 @@ export default function FeesSectionNav({ schoolId }: FeesSectionNavProps) {
   const pathname = usePathname();
 
   const goTo = (slug: string) => {
-    const target = slug ? `/schooladmin/fees/${slug}` : "/schooladmin/fees";
+    const target = feesSectionHref(slug);
     if (pathname !== target) router.push(target);
   };
   const prefetch = (slug: string) => {
@@ -42,11 +46,11 @@ export default function FeesSectionNav({ schoolId }: FeesSectionNavProps) {
   return (
     <nav
       aria-label="Fees sections"
-      className="sticky top-2 z-20 rounded-2xl border border-line bg-elev-1/95 p-1.5 shadow-card backdrop-blur sm:top-3"
+      className="sticky top-0 z-20 -mx-1 bg-canvas/95 px-1 backdrop-blur supports-[backdrop-filter]:bg-canvas/80"
     >
-      <div className="flex gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <div className="-mb-px flex gap-1 overflow-x-auto border-b border-line [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {FEES_SECTIONS.map(({ slug, label }) => {
-          const active = pathname === (slug ? `/schooladmin/fees/${slug}` : "/schooladmin/fees");
+          const active = pathname === feesSectionHref(slug);
           return (
             <button
               key={slug || "overview"}
@@ -55,8 +59,10 @@ export default function FeesSectionNav({ schoolId }: FeesSectionNavProps) {
               onMouseEnter={() => prefetch(slug)}
               onFocus={() => prefetch(slug)}
               onClick={() => goTo(slug)}
-              className={`shrink-0 whitespace-nowrap rounded-xl px-3.5 py-2 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/15 ${
-                active ? "bg-primary text-on-primary shadow-sm" : "text-fg-muted hover:bg-elev-2 hover:text-fg"
+              className={`shrink-0 whitespace-nowrap border-b-2 px-3 py-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/30 ${
+                active
+                  ? "border-primary text-fg"
+                  : "border-transparent text-fg-subtle hover:border-line-strong hover:text-fg"
               }`}
             >
               {label}

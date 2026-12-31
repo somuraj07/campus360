@@ -217,7 +217,7 @@ export const ModifyFeeModal = ({
                     setTotalFeeTouched(true);
                     setTotalFee(e.target.value);
                   }}
-                  className="w-full bg-well border-line border text-fg rounded-xl pl-10 pr-4 py-2.5 outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all placeholder:text-fg-faint"
+                  className="w-full bg-well border-line border text-fg rounded-xl pl-10 pr-4 py-2.5 outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all placeholder:text-fg-faint"
                   placeholder="e.g. 50000"
                   required
                 />
@@ -244,7 +244,7 @@ export const ModifyFeeModal = ({
                     setDiscountTouched(true);
                     setDiscountAmount(e.target.value);
                   }}
-                  className="w-full bg-well border-line border text-fg rounded-xl pl-10 pr-4 py-2.5 outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all placeholder:text-fg-faint"
+                  className="w-full bg-well border-line border text-fg rounded-xl pl-10 pr-4 py-2.5 outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all placeholder:text-fg-faint"
                   placeholder="e.g. 5000"
                   required
                 />
@@ -270,7 +270,7 @@ export const ModifyFeeModal = ({
                 value={discountHeadKey}
                 onChange={(e) => setDiscountHeadKey(e.target.value)}
                 disabled={!showDiscountMeta}
-                className="w-full bg-well border-line border text-fg rounded-xl px-4 py-2.5 outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed"
+                className="w-full bg-well border-line border text-fg rounded-xl px-4 py-2.5 outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <option value="">— Select fee head —</option>
                 {headSelectOptions.map((o) => (
@@ -292,16 +292,16 @@ export const ModifyFeeModal = ({
                 rows={3}
                 disabled={!showDiscountMeta}
                 placeholder="e.g. Approved by Principal — circular ref. 12/2025"
-                className="w-full bg-well border-line border text-fg rounded-xl px-4 py-2.5 outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 resize-y min-h-[5rem] placeholder:text-fg-faint disabled:opacity-50 disabled:cursor-not-allowed"
+                className="w-full bg-well border-line border text-fg rounded-xl px-4 py-2.5 outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 resize-y min-h-[5rem] placeholder:text-fg-faint disabled:opacity-50 disabled:cursor-not-allowed"
               />
             </div>
 
-            <div className="bg-blue-500/10 border border-blue-500/20 rounded-xl p-4 text-center space-y-1">
-              <p className="text-xs text-blue-700 dark:text-blue-300 uppercase tracking-widest font-bold">Net Fee After Discount</p>
+            <div className="bg-primary/5 border border-primary/20 rounded-xl p-4 text-center space-y-1">
+              <p className="text-xs text-primary uppercase tracking-widest font-bold">Net Fee After Discount</p>
               <p className="text-2xl font-bold text-fg mt-1">
                 ₹{isNaN(currentFinalFee) ? "-" : currentFinalFee.toLocaleString("en-IN", { maximumFractionDigits: 0 })}
               </p>
-              <p className="text-[11px] text-blue-700 dark:text-blue-300">
+              <p className="text-[11px] text-primary">
                 Current profile total: ₹{currentTotalFee.toLocaleString("en-IN")}
               </p>
             </div>
@@ -317,7 +317,7 @@ export const ModifyFeeModal = ({
               </button>
               <button
                 type="submit"
-                className="flex-1 py-3 px-4 rounded-xl font-semibold text-white bg-blue-500 hover:bg-blue-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                className="flex-1 py-3 px-4 rounded-xl font-semibold text-on-primary bg-primary hover:bg-primary-hover transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                 disabled={loading}
               >
                 {loading ? "Saving..." : showDiscountMeta ? "Submit for Approval" : "Save Changes"}

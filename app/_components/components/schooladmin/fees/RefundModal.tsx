@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { X } from "lucide-react";
+import { btnClass, fieldClass, fieldLabelClass } from "../../common/ui";
 import { refundPayment } from "@/lib/api/refund";
 
 export interface TransactionItem {
@@ -66,32 +67,45 @@ export default function RefundModal({ transaction, onClose, onSuccess }: RefundM
     }
   };
 
+  const studentName = transaction.student.user?.name || transaction.student.admissionNumber || "—";
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-overlay ">
-      <div className="bg-surface border border-line rounded-2xl shadow-pop w-full max-w-md">
-        <div className="flex justify-between items-center p-4 border-b border-line">
-          <h3 className="text-lg font-semibold text-fg">Refund Payment</h3>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4" role="dialog" aria-modal="true" aria-labelledby="refund-title">
+      <form
+        className="w-full max-w-md rounded-2xl border border-line bg-surface shadow-pop"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (isValid && !saving) void handleSubmit();
+        }}
+      >
+        <div className="flex items-center justify-between border-b border-line px-5 py-4">
+          <div>
+            <h3 id="refund-title" className="text-[15px] font-semibold text-fg">
+              Refund payment
+            </h3>
+            <p className="mt-0.5 text-xs text-fg-subtle">{studentName}</p>
+          </div>
           <button
+            type="button"
             onClick={onClose}
-            className="p-2 rounded-lg hover:bg-elev-3 text-fg-muted hover:text-fg"
+            aria-label="Close"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-fg-subtle hover:bg-elev-2 hover:text-fg"
           >
-            <X size={20} />
+            <X size={18} />
           </button>
         </div>
-        <div className="p-4 space-y-4">
-          <p className="text-sm text-fg-muted">
-            Student: <span className="text-fg font-medium">
-              {transaction.student.user?.name || transaction.student.admissionNumber || "-"}
-            </span>
-          </p>
-          <p className="text-sm text-fg-muted">
-            Original amount: <span className="text-emerald-700 dark:text-emerald-400">₹{transaction.amount.toLocaleString()}</span>
-          </p>
-          <p className="text-sm text-fg-muted">
-            Max refundable: <span className="text-amber-700 dark:text-amber-400">₹{maxAmount.toLocaleString()}</span>
-          </p>
-          <div>
-            <label className="block text-xs text-fg-muted mb-1">Refund Amount (₹)</label>
+        <div className="space-y-4 px-5 py-4">
+          <dl className="grid grid-cols-2 gap-3">
+            <div className="rounded-xl border border-line bg-elev-1 px-3 py-2.5">
+              <dt className="text-xs text-fg-subtle">Paid</dt>
+              <dd className="mt-0.5 font-semibold text-fg tabular-nums">₹{transaction.amount.toLocaleString("en-IN")}</dd>
+            </div>
+            <div className="rounded-xl border border-line bg-elev-1 px-3 py-2.5">
+              <dt className="text-xs text-fg-subtle">Max refundable</dt>
+              <dd className="mt-0.5 font-semibold text-fg tabular-nums">₹{maxAmount.toLocaleString("en-IN")}</dd>
+            </div>
+          </dl>
+          <label className="block">
+            <span className={fieldLabelClass}>Refund amount (₹)</span>
             <input
               type="number"
               value={amount}
@@ -99,37 +113,33 @@ export default function RefundModal({ transaction, onClose, onSuccess }: RefundM
               min={0}
               max={maxAmount}
               step={0.01}
-              placeholder={`Up to ${maxAmount.toLocaleString()}`}
-              className="h-11 w-full rounded-lg border px-3.5 border-line-strong bg-surface text-sm text-fg placeholder:text-fg-faint transition focus:border-primary focus:outline-none focus:ring-4 focus:ring-primary/10"
+              placeholder={`Up to ${maxAmount.toLocaleString("en-IN")}`}
+              className={`${fieldClass} tabular-nums`}
+              autoFocus
             />
-          </div>
-          <div>
-            <label className="block text-xs text-fg-muted mb-1">Reason (optional)</label>
+          </label>
+          <label className="block">
+            <span className={fieldLabelClass}>
+              Reason <span className="font-normal text-fg-subtle">(optional)</span>
+            </span>
             <input
               type="text"
               value={reason}
               onChange={(e) => setReason(e.target.value)}
               placeholder="e.g. Duplicate payment"
-              className="h-11 w-full rounded-lg border px-3.5 border-line-strong bg-surface text-sm text-fg placeholder:text-fg-faint transition focus:border-primary focus:outline-none focus:ring-4 focus:ring-primary/10"
+              className={fieldClass}
             />
-          </div>
+          </label>
         </div>
-        <div className="flex gap-2 p-4 border-t border-line">
-          <button
-            onClick={handleSubmit}
-            disabled={!isValid || saving}
-            className="inline-flex h-10 flex-1 items-center justify-center rounded-lg bg-primary text-sm font-semibold text-on-primary shadow-sm transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-55"
-          >
-            {saving ? "Processing..." : "Process Refund"}
-          </button>
-          <button
-            onClick={onClose}
-            className="px-4 py-2.5 rounded-xl border border-line-strong text-fg-muted hover:bg-elev-2"
-          >
+        <div className="flex justify-end gap-2 border-t border-line px-5 py-3">
+          <button type="button" onClick={onClose} className={btnClass("ghost")}>
             Cancel
           </button>
+          <button type="submit" disabled={!isValid || saving} className={btnClass("primary")}>
+            {saving ? "Processing…" : "Process refund"}
+          </button>
         </div>
-      </div>
+      </form>
     </div>
   );
 }

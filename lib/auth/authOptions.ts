@@ -8,6 +8,8 @@ import bcrypt from "bcryptjs";
 import { logger } from "@/lib/logger";
 import { rateLimit, rateLimitKey } from "@/lib/rateLimit";
 import { recordLogin } from "@/lib/auth/recordLogin";
+import { accessEndsAtMs } from "@/lib/billing/access";
+import { withFreshReads } from "@/lib/cache/freshReads";
 
 // Brute-force protection on the credentials login: 10 attempts per email per 5
 // minutes. Keyed by email (not IP — authorize() doesn't receive the request),
@@ -179,7 +181,7 @@ export const authOptions: NextAuthOptions = {
   },
 
   callbacks: {
-  async jwt({ token, user }) {
+  async jwt({ token, user, trigger }) {
     // First login
     if (user) {
       token.id = user.id;
@@ -208,8 +210,12 @@ export const authOptions: NextAuthOptions = {
       const stale = now - last > 5 * 60 * 1000; // 5 minutes
       const missingCritical =
         token.schoolId == null ||
-        token.allowedFeatures == null;
-      return stale || missingCritical;
+        token.allowedFeatures == null ||
+        // Plan state not loaded yet (fresh login, or a token from before plans existed).
+        token.accessEndsAt === undefined;
+      // useSession().update() — the subscription page calls it right after a payment so the
+      // new end date is picked up at once instead of after the 5-minute window.
+      return stale || missingCritical || trigger === "update";
     })();
 
     if (shouldSyncFromDb && token.id) {
@@ -262,6 +268,29 @@ export const authOptions: NextAuthOptions = {
             token.allowedFeatures = dbUser.allowedFeatures;
           }
           token.image = dbUser.photoUrl ?? token.image ?? null;
+
+          // School plan (lib/billing/access.ts): when the trial or paid period ends, middleware.ts
+          // locks every user of the school. null = never lapses (Super Admin, or billing not enforced).
+          // Its own try/catch: a failed plan lookup keeps the last known end date (fail-open,
+          // like the rest of this sync) without discarding the role/feature sync above.
+          try {
+            const planSchool =
+              dbUser.role !== "SUPERADMIN" && token.schoolId
+                ? // Never from the query cache: a school that has just paid must unlock straight away.
+                  await withFreshReads(() =>
+                    prisma.school.findUnique({
+                      where: { id: token.schoolId as string },
+                      select: { planStatus: true, trialEndsAt: true, subscriptionEndsAt: true },
+                    })
+                  )
+                : null;
+            token.accessEndsAt = planSchool ? accessEndsAtMs(planSchool) : null;
+            token.planStatus = planSchool?.planStatus ?? null;
+          } catch (planError) {
+            if (token.accessEndsAt === undefined) token.accessEndsAt = null;
+            logger.error("jwt_plan_sync_failed", planError instanceof Error ? planError.message : planError);
+          }
+
           token.schoolIsActive = true;
           token._dbSyncAt = Date.now();
           token._lastSuccessfulSyncAt = Date.now();
@@ -299,6 +328,8 @@ export const authOptions: NextAuthOptions = {
       studentId: token.studentId as string | null,
       allowedFeatures: (token.allowedFeatures as string[]) ?? [],
       schoolIsActive: token.schoolIsActive as boolean | undefined,
+      accessEndsAt: (token.accessEndsAt as number | null | undefined) ?? null,
+      planStatus: (token.planStatus as string | null | undefined) ?? null,
       image: (token as { image?: string | null }).image ?? session.user?.image ?? null,
     };
 

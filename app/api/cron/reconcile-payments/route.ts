@@ -14,7 +14,8 @@ function isAuthorized(req: Request): boolean {
 
 /**
  * GET /api/cron/reconcile-payments
- * Asks the gateway about PENDING payments older than 15 minutes and settles them.
+ * Reads each school's bank-alert inbox and settles online (UPI) payments still PENDING.
+ * The scheduled /api/cron/upi-sync runs the same job; this route is for running it on demand.
  */
 export async function GET(req: Request) {
   if (!isAuthorized(req)) {

@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { SaPage, SaPageHeader, btnClass } from "../common/ui";
 import CreateHub from "./workshops/CreateHub";
 import CreateEventForm from "./workshops/CreateEventForm";
@@ -9,6 +10,7 @@ import { Plus, X } from "lucide-react";
 import { useWorkshopsAndEventsState, WorkshopsStatTiles, WorkshopsEventsList } from "./shared/workshops-and-events";
 
 export default function WorkshopsAndEventsTab() {
+  const [view, setView] = useState<"events" | "certificates">("events");
   const {
     activeAction,
     setActiveAction,
@@ -58,6 +60,7 @@ export default function WorkshopsAndEventsTab() {
                   return;
                 }
                 setEditingEvent(null);
+                setView("events");
                 setActiveAction("workshop");
               }}
             >
@@ -69,9 +72,49 @@ export default function WorkshopsAndEventsTab() {
 
         <WorkshopsStatTiles stats={stats} />
 
-        <CreateHub events={events} />
+        <nav
+          role="tablist"
+          aria-label="Workshops sections"
+          className="sticky top-0 z-20 -mx-1 flex gap-1 overflow-x-auto border-b border-line bg-canvas/95 px-1 backdrop-blur supports-[backdrop-filter]:bg-canvas/80"
+        >
+          {(
+            [
+              ["events", "Events", events.length],
+              ["certificates", "Certificates", null],
+            ] as const
+          ).map(([value, label, count]) => {
+            const active = view === value;
+            return (
+              <button
+                key={value}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setView(value)}
+                className={`-mb-px inline-flex shrink-0 items-center gap-2 border-b-2 px-3 py-3 text-sm font-medium transition-colors ${
+                  active ? "border-primary text-fg" : "border-transparent text-fg-subtle hover:border-line-strong hover:text-fg"
+                }`}
+              >
+                {label}
+                {count ? (
+                  <span
+                    className={`rounded-full px-1.5 py-px text-[11px] font-semibold tabular-nums ${
+                      active ? "bg-primary/10 text-primary" : "bg-elev-2 text-fg-subtle"
+                    }`}
+                  >
+                    {count}
+                  </span>
+                ) : null}
+              </button>
+            );
+          })}
+        </nav>
 
-        {activeAction === "workshop" && (
+        <div role="tabpanel" hidden={view !== "certificates"}>
+          <CreateHub events={events} />
+        </div>
+
+        {activeAction === "workshop" && view === "events" && (
           <div ref={formRef}>
             <CreateEventForm
               onCancel={() => {
@@ -106,6 +149,7 @@ export default function WorkshopsAndEventsTab() {
           onConfirm={handleDeleteConfirm}
         />
 
+        <div role="tabpanel" hidden={view !== "events"}>
         <WorkshopsEventsList
           loadingEvents={loadingEvents}
           events={events}
@@ -125,6 +169,7 @@ export default function WorkshopsAndEventsTab() {
           }}
           onDelete={(event) => setDeleteTarget(event)}
         />
+        </div>
     </SaPage>
   );
 }

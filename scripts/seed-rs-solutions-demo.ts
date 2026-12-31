@@ -134,12 +134,12 @@ async function main() {
     "karthik.reddy@rssolutions.com",
     "meera.iyer@rssolutions.com",
     "suresh.kumar@rssolutions.com",
-    "RS26001",
-    "RS26002",
-    "RS26003",
-    "RS26004",
-    "RS26005",
-    "RS26006",
+    "aarav.sharma@rssolutions.com",
+    "diya.patel@rssolutions.com",
+    "vihaan.nair@rssolutions.com",
+    "anika.gupta@rssolutions.com",
+    "arjun.singh@rssolutions.com",
+    "sara.khan@rssolutions.com",
   ];
   const taken = await prisma.user.findFirst({
     where: { email: { in: emails } },
@@ -317,6 +317,7 @@ async function main() {
       const studentSeed = [
         {
           admissionNumber: "RS26001",
+          email: "aarav.sharma@rssolutions.com",
           name: "Aarav Sharma",
           fatherName: "Rajesh Sharma",
           motherName: "Pooja Sharma",
@@ -333,6 +334,7 @@ async function main() {
         },
         {
           admissionNumber: "RS26002",
+          email: "diya.patel@rssolutions.com",
           name: "Diya Patel",
           fatherName: "Amit Patel",
           motherName: "Neha Patel",
@@ -349,6 +351,7 @@ async function main() {
         },
         {
           admissionNumber: "RS26003",
+          email: "vihaan.nair@rssolutions.com",
           name: "Vihaan Nair",
           fatherName: "Suresh Nair",
           motherName: "Lakshmi Nair",
@@ -365,6 +368,7 @@ async function main() {
         },
         {
           admissionNumber: "RS26004",
+          email: "anika.gupta@rssolutions.com",
           name: "Anika Gupta",
           fatherName: "Neeraj Gupta",
           motherName: "Ritu Gupta",
@@ -381,6 +385,7 @@ async function main() {
         },
         {
           admissionNumber: "RS26005",
+          email: "arjun.singh@rssolutions.com",
           name: "Arjun Singh",
           fatherName: "Vikram Singh",
           motherName: "Kavita Singh",
@@ -397,6 +402,7 @@ async function main() {
         },
         {
           admissionNumber: "RS26006",
+          email: "sara.khan@rssolutions.com",
           name: "Sara Khan",
           fatherName: "Imran Khan",
           motherName: "Farah Khan",
@@ -418,7 +424,7 @@ async function main() {
         const user = await tx.user.create({
           data: {
             name: s.name,
-            email: s.admissionNumber,
+            email: s.email,
             password: parentHash,
             role: "STUDENT",
             schoolId: school.id,
@@ -1271,7 +1277,7 @@ async function main() {
           { schoolId: school.id, userId: admin.id, role: "SCHOOLADMIN", name: admin.name, email: admin.email },
           { schoolId: school.id, userId: chairman.id, role: "CHAIRMAN", name: chairman.name, email: chairman.email },
           { schoolId: school.id, userId: ananya.id, role: "TEACHER", name: ananya.name, email: ananya.email },
-          { schoolId: school.id, userId: byAdm.RS26001.userId, studentId: byAdm.RS26001.id, role: "STUDENT", name: "Aarav Sharma", email: "RS26001" },
+          { schoolId: school.id, userId: byAdm.RS26001.userId, studentId: byAdm.RS26001.id, role: "STUDENT", name: "Aarav Sharma", email: "aarav.sharma@rssolutions.com" },
         ],
       });
 

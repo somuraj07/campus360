@@ -40,14 +40,9 @@ export function StudentSearchFilterBar({
   studentSelectOptions: SelectOption[];
 }) {
   return (
-    <div className="relative isolate z-20 min-w-0 overflow-visible rounded-2xl border border-line bg-elev-1">
-      <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-3.5">
-        <h2 className="text-[15px] font-semibold text-fg">Find a student</h2>
-        <span className="text-xs text-fg-subtle">{students.length.toLocaleString("en-IN")} students</span>
-      </div>
-      <div className="p-5">
-      <div className="grid grid-cols-1 gap-4 overflow-visible sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
-        <div className="relative z-20 min-w-0">
+    <section className="relative isolate z-20 min-w-0 overflow-visible rounded-2xl border border-line bg-elev-1 p-4 sm:p-5">
+      <div className="grid grid-cols-1 gap-3 overflow-visible sm:grid-cols-2 lg:grid-cols-12 lg:items-end">
+        <div className="relative z-20 min-w-0 sm:col-span-2 lg:col-span-4">
           <StudentSearchAutocomplete
             students={students}
             searchQuery={searchQuery}
@@ -59,44 +54,29 @@ export function StudentSearchFilterBar({
             statusFilter={filterStatus}
           />
         </div>
-        <div>
-          <label className="mb-1.5 block text-[13px] font-medium text-fg">Filter by Status</label>
+        <div className="lg:col-span-2">
           <SelectInput
+            label="Status"
             value={filterStatus}
             onChange={(v) => onFilterStatusChange(v as "all" | "active" | "inactive")}
             options={statusOptions}
-            bgColor="black"
           />
         </div>
-        <div>
-          <label className="mb-1.5 block text-[13px] font-medium text-fg">Filter by Class</label>
-          <SelectInput
-            value={filterClass}
-            onChange={onFilterClassChange}
-            options={classOptions}
-            bgColor="black"
-          />
+        <div className="lg:col-span-2">
+          <SelectInput label="Class" value={filterClass} onChange={onFilterClassChange} options={classOptions} />
         </div>
-        <div>
-          <label className="mb-1.5 block text-[13px] font-medium text-fg">Filter by Section</label>
-          <SelectInput
-            value={filterSection}
-            onChange={onFilterSectionChange}
-            options={sectionOptions}
-            bgColor="black"
-          />
+        <div className="lg:col-span-2">
+          <SelectInput label="Section" value={filterSection} onChange={onFilterSectionChange} options={sectionOptions} />
         </div>
-        <div>
-          <label className="mb-1.5 block text-[13px] font-medium text-fg">Students List</label>
+        <div className="lg:col-span-2">
           <SelectInput
+            label={`Students (${students.length.toLocaleString("en-IN")})`}
             value={selectedId ?? ""}
             onChange={(value) => onSelectedIdChange(value || null)}
             options={[{ label: "Select student", value: "" }, ...studentSelectOptions]}
-            bgColor="black"
           />
         </div>
       </div>
-      </div>
-    </div>
+    </section>
   );
 }

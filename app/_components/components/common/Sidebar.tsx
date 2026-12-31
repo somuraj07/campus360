@@ -1,12 +1,14 @@
 "use client";
 
 import { usePathname, useRouter } from "next/navigation";
-import { signOut, useSession } from "next-auth/react";
+import { useSession } from "next-auth/react";
+import { signOutOfDevice } from "@/lib/auth/clientSignOut";
 import { motion } from "framer-motion";
 import { useState, useRef, useEffect } from "react";
 import { ChevronDown, User, ChevronRight } from "lucide-react";
 import { SidebarItem } from "../../types/sidebar";
 import BrandLogo from "./TimellyLogo";
+import { useSchoolBrand } from "../../context/SchoolBrandContext";
 import { AVATAR_URL } from "../../constants/images";
 import { useMemo } from "react";
 import { addRecentLogin, getRecentLogins } from "../../utils/recentLogins";
@@ -28,6 +30,7 @@ type Props = {
 
 export default function AppSidebar({ menuItems, profile, activeTab = "dashboard", onLogoutRequest, enableSwitchAccounts }: Props) {
   const router = useRouter();
+  const schoolBrand = useSchoolBrand();
   const pathname = usePathname();
   const { data: session } = useSession();
   const [profileOpen, setProfileOpen] = useState(false);
@@ -100,7 +103,7 @@ export default function AppSidebar({ menuItems, profile, activeTab = "dashboard"
     if (account.email === currentEmail) return;
     setProfileOpen(false);
     const url = `${LOGIN_URL}?email=${encodeURIComponent(account.email)}`;
-    signOut({ redirect: false }).then(() => {
+    signOutOfDevice({ redirect: false }).then(() => {
       window.location.href = url;
     });
   };
@@ -179,7 +182,7 @@ export default function AppSidebar({ menuItems, profile, activeTab = "dashboard"
         onLogoutRequest();
         return;
       }
-      await signOut({ callbackUrl: "/" });
+      await signOutOfDevice({ callbackUrl: "/" });
       return;
     }
     if (item.href) {
@@ -234,7 +237,7 @@ export default function AppSidebar({ menuItems, profile, activeTab = "dashboard"
           compact ? "py-2" : "py-2.5"
         } text-left text-[13.5px] transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
           isLogout
-            ? "text-red-200 hover:bg-red-500/15 hover:text-white"
+            ? "text-sidebar-danger hover:bg-red-500/15"
             : isActive
             ? "bg-sidebar-active font-semibold text-sidebar-fg"
             : "font-medium text-sidebar-muted hover:bg-sidebar-hover hover:text-sidebar-fg"
@@ -246,7 +249,7 @@ export default function AppSidebar({ menuItems, profile, activeTab = "dashboard"
         <Icon
           size={18}
           className={`shrink-0 ${
-            isLogout ? "text-red-300" : isActive ? "text-accent" : "text-sidebar-muted group-hover:text-sidebar-fg"
+            isLogout ? "text-sidebar-danger" : isActive ? "text-accent" : "text-sidebar-muted group-hover:text-sidebar-fg"
           }`}
         />
         <span className="min-w-0">
@@ -263,7 +266,32 @@ export default function AppSidebar({ menuItems, profile, activeTab = "dashboard"
     <aside className="hidden h-full w-[17rem] shrink-0 flex-col bg-sidebar text-sidebar-fg lg:flex">
       {/* Brand */}
       <div className="flex h-16 items-center gap-3 border-b border-sidebar-line px-5">
-        <BrandLogo isbrandLogoWhite />
+        {schoolBrand.showSchoolBrand ? (
+          <span className="flex min-w-0 items-center gap-2.5">
+            {schoolBrand.logoUrl ? (
+              <img
+                src={schoolBrand.logoUrl}
+                alt=""
+                className="h-9 w-9 shrink-0 rounded-lg bg-white object-contain p-0.5"
+              />
+            ) : (
+              <span
+                aria-hidden
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-accent text-sm font-bold text-on-accent"
+              >
+                {(schoolBrand.name ?? "?")
+                  .split(/\s+/)
+                  .filter(Boolean)
+                  .slice(0, 2)
+                  .map((w) => w[0]?.toUpperCase())
+                  .join("")}
+              </span>
+            )}
+            <span className="line-clamp-2 text-sm font-semibold leading-tight text-sidebar-fg">{schoolBrand.name}</span>
+          </span>
+        ) : (
+          <BrandLogo tone="sidebar" />
+        )}
       </div>
 
       {/* Profile */}
@@ -272,7 +300,7 @@ export default function AppSidebar({ menuItems, profile, activeTab = "dashboard"
           <button
             type="button"
             onClick={() => enableSwitchAccounts && setProfileOpen((o) => !o)}
-            className={`w-full rounded-xl border border-sidebar-line bg-white/[0.04] p-2.5 text-left transition ${
+            className={`w-full rounded-xl border border-sidebar-line bg-sidebar-hover p-2.5 text-left transition ${
               enableSwitchAccounts ? "cursor-pointer hover:bg-sidebar-hover" : "cursor-default"
             }`}
           >

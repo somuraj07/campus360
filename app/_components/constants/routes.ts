@@ -7,6 +7,8 @@ export const ROUTES = {
     TEACHER: '/teacher',
     PARENT: '/parent',
     UNAUTHORIZED: '/unauthorized',
+    TRIAL: '/trial',
+    SUBSCRIPTION: '/subscription',
     SCHOOLADMIN_TEACHER_LEAVE_TAB: '/schooladmin?tab=teacher-leaves',
     SCHOOLADMIN_NEWSFEED_TAB: '/schooladmin?tab=newsfeed',
 };

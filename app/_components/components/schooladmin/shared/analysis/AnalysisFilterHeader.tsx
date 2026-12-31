@@ -21,8 +21,8 @@ export function AnalysisFilterHeader({
     <div className="mb-5 space-y-5 sm:mb-6">
       <SaPageHeader
         eyebrow="Insights"
-        title="Analysis & Reports"
-        description="Comprehensive insights into school performance"
+        title="Analysis"
+        description="Fees, students, attendance and results for the school year — pick a class to focus on one."
         actions={
           <>
             <SelectInput

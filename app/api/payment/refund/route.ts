@@ -6,6 +6,7 @@ import { tenantDb as prisma, runInTenantScope } from "@/lib/db/tenantContext";
 import { createNotification } from "@/lib/notificationService";
 import { logger } from "@/lib/logger";
 import { invalidateFeeListServerCaches } from "@/lib/fees/feeListServerCache";
+import { lockStudentFee } from "@/lib/fees/lockStudentFee";
 import { FEE_MUTATION_TX } from "@/lib/fees/prismaFeeMutationTx";
 import { auditActorFromSession, paymentAuditSnapshot, recordPaymentAudit } from "@/lib/fees/paymentAudit";
 import { toClientErrorMessage } from "@/lib/errors/errorInfo";
@@ -16,11 +17,6 @@ class RefundRequestError extends Error {
     super(message);
   }
 }
-
-const hyperpgBaseUrl = process.env.HYPERPG_BASE_URL || "https://sandbox.hyperpg.in";
-const globalHyperpgMerchantId = process.env.HYPERPG_MERCHANT_ID;
-const globalHyperpgApiKey = process.env.HYPERPG_API_KEY;
-const hyperpgAuthStyle = process.env.HYPERPG_AUTH_STYLE || "api_key";
 
 const refundBodySchema = z.object({
   paymentId: z.string().min(1),
@@ -105,24 +101,27 @@ export async function POST(req: Request) {
       );
     }
 
-    const fee = payment.student.fee;
-    if (!fee) {
+    // Paid to the platform, not the school, and never part of the student's fee total.
+    if (payment.purpose === "PARENT_SUBSCRIPTION") {
+      return NextResponse.json({ message: "Parent subscription payments cannot be refunded from fees" }, { status: 400 });
+    }
+
+    if (!payment.student.fee) {
       return NextResponse.json({ message: "Fee record not found for this student" }, { status: 404 });
     }
 
     const reasonVal = typeof reason === "string" ? reason : null;
     const refundId = crypto.randomUUID();
 
-    // Everything from here on — the refundable-amount check, the outbound gateway
-    // refund call, and the DB writes — runs under one Postgres advisory lock keyed
-    // to this paymentId (held for the transaction's lifetime). Without it, two
-    // concurrent refund requests for the same payment could both read the same
-    // "already refunded" total, both pass the cap check, and both proceed: for
-    // HyperPG payments that means two real gateway refund calls before either DB
-    // write lands, and either way the student could be refunded more than they
-    // paid. The lock serializes the second request behind the first instead.
+    // Everything from here on — the refundable-amount check and the DB writes — runs
+    // under one Postgres advisory lock keyed to this paymentId (held for the
+    // transaction's lifetime). Without it, two concurrent refund requests for the same
+    // payment could both read the same "already refunded" total, both pass the cap
+    // check, and the student could be recorded as refunded more than they paid. The
+    // lock serializes the second request behind the first instead.
     await runInTenantScope(payment.student.schoolId, () => prisma.$transaction(async (tx) => {
-      await tx.$queryRawUnsafe('SELECT pg_advisory_xact_lock(hashtext($1))', paymentId);
+      // $executeRaw, not $queryRaw: the function returns void, which Prisma cannot read back as a row.
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${paymentId}))`;
 
       const refundSumRows = (await tx.$queryRawUnsafe(
         'SELECT COALESCE(SUM(amount)::float, 0) as total FROM "Refund" WHERE "paymentId" = $1 AND status = $2',
@@ -138,91 +137,10 @@ export async function POST(req: Request) {
         );
       }
 
-      // For HyperPG payments: call gateway refund API so money is actually sent back to the customer.
-      // Use transactionId (our order_id sent in session) — same as GET /orders in verify; hyperpgOrderId is gateway-internal and can cause NOT_FOUND.
-      if (payment.gateway === "HYPERPG") {
-        const orderIdForRefund = payment.transactionId || payment.hyperpgOrderId;
-        if (!orderIdForRefund) {
-          throw new RefundRequestError(
-            "Original payment has no gateway order id; cannot process online refund.",
-            400
-          );
-        }
-
-        const useGlobalOnly =
-          process.env.HYPERPG_USE_GLOBAL_CREDENTIALS === "true" ||
-          process.env.HYPERPG_USE_GLOBAL_CREDENTIALS === "1";
-        const settings = useGlobalOnly
-          ? null
-          : await tx.schoolSettings.findUnique({
-              where: { schoolId: payment.student.schoolId },
-            });
-        const merchantId = useGlobalOnly
-          ? (globalHyperpgMerchantId?.trim() ?? "")
-          : (settings?.hyperpgMerchantId?.trim() || globalHyperpgMerchantId?.trim());
-        const apiKey = useGlobalOnly
-          ? (globalHyperpgApiKey?.trim() ?? "")
-          : (settings?.hyperpgApiKey?.trim() || globalHyperpgApiKey?.trim());
-
-        if (!merchantId || !apiKey) {
-          throw new RefundRequestError(
-            "Payment gateway not configured for this school. Add HyperPG credentials in Settings.",
-            500
-          );
-        }
-
-        const apiKeyClean = apiKey.replace(/^["']|["']$/g, "").trim();
-        const merchantIdClean = (merchantId || "").trim().replace(/^["']|["']$/g, "");
-        const auth =
-          hyperpgAuthStyle === "merchant_key" && merchantIdClean
-            ? Buffer.from(`${merchantIdClean}:${apiKeyClean}`).toString("base64")
-            : Buffer.from(`${apiKeyClean}:`, "utf8").toString("base64");
-
-        const uniqueRequestId = `ref_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`.slice(0, 20);
-        const gatewayBody = new URLSearchParams({
-          unique_request_id: uniqueRequestId,
-          amount: String(amount),
-        });
-        const headers: Record<string, string> = {
-          "Content-Type": "application/x-www-form-urlencoded",
-          Authorization: `Basic ${auth}`,
-          "x-routing-id": payment.studentId.slice(0, 128),
-          ...(merchantIdClean && { "x-merchantid": merchantIdClean }),
-        };
-
-        const refundRes = await fetch(
-          `${hyperpgBaseUrl}/orders/${encodeURIComponent(orderIdForRefund)}/refunds`,
-          { method: "POST", headers, body: gatewayBody.toString() }
-        );
-        const refundResText = await refundRes.text();
-
-        if (!refundRes.ok) {
-          let errMsg = "Refund request to payment gateway failed.";
-          try {
-            const errJson = JSON.parse(refundResText) as { error_message?: string; error_code?: string };
-            if (errJson?.error_message) errMsg = errJson.error_message;
-            else if (errJson?.error_code) errMsg = errJson.error_code;
-          } catch {
-            if (refundResText.length < 200) errMsg = refundResText;
-          }
-          logger.error("HyperPG refund error:", refundRes.status, refundResText);
-          throw new RefundRequestError(errMsg, 400);
-        }
-
-        let refundPayload: { status?: string; refunds?: Array<{ status?: string }> } = {};
-        try {
-          refundPayload = JSON.parse(refundResText);
-        } catch {}
-        const refundStatus = refundPayload.refunds?.[0]?.status ?? refundPayload.status;
-        if (refundStatus && refundStatus !== "PENDING" && refundStatus !== "SUCCESS") {
-          throw new RefundRequestError(
-            `Gateway refund status: ${refundStatus}. Please check with payment gateway.`,
-            400
-          );
-        }
-      }
-
-      // OFFLINE payments: no gateway call, only DB update
+      // No gateway call for any payment type. UPI has no refund API: for a payment made online
+      // the school sends the money back from its own bank / UPI app, and this records it.
+      const fee = await lockStudentFee(tx, payment.studentId);
+      if (!fee) throw new RefundRequestError("Fee record not found for this student", 404);
       const newAmountPaid = Math.max(fee.amountPaid - amount, 0);
       const newRemaining = Math.max(fee.finalFee - newAmountPaid, 0);
 
@@ -310,10 +228,10 @@ export async function POST(req: Request) {
       ).catch(() => {});
     }
 
-    const message =
-      payment.gateway === "HYPERPG"
-        ? "Refund initiated with payment gateway; amount will be credited back to the customer. Fee record updated."
-        : "Refund processed successfully (offline payment).";
+    const paidOnline = payment.gateway === "UPI_ONLINE" || payment.gateway === "HYPERPG";
+    const message = paidOnline
+      ? `Refund recorded and the fee record is updated. Now send ₹${amount.toLocaleString()} back to the parent from your bank or UPI app: online payments are not refunded automatically.`
+      : "Refund processed successfully (offline payment).";
 
     invalidateFeeListServerCaches(schoolId);
 
