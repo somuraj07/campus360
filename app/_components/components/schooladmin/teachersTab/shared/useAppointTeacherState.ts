@@ -7,7 +7,7 @@ import {
   peekAppointTeacherData,
   peekAppointTeacherDataAny,
 } from "@/lib/teacher/teachersPageClientCache";
-import { DEFAULT_AVATAR, type AppointmentRow, type ClassItem, type TeacherItem } from "./appointTeacherTypes";
+import { type AppointmentRow, type ClassItem, type TeacherItem } from "./appointTeacherTypes";
 
 export function useAppointTeacherState({
   schoolId,
@@ -121,7 +121,7 @@ export function useAppointTeacherState({
           teacherCode:
             c.teacher?.teacherId || c.teacher!.id.slice(0, 6).toUpperCase(),
           teacherEmail: c.teacher!.email || "-",
-          avatar: photoFromClass || photoFromTeacherList || DEFAULT_AVATAR,
+          avatar: photoFromClass || photoFromTeacherList || "",
         };
       });
   }, [classes, teachersById]);

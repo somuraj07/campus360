@@ -4,8 +4,8 @@ import { useState } from "react";
 import { Calendar, FileText, ExternalLink } from "lucide-react";
 import { formatDate } from "@/lib/utils";
 import { CircularRow } from "./types";
-import { getImportanceBorderColor, getInitial } from "./helpers";
-import { CIRCULAR_PUBLISHED_GREEN } from "@/app/_components/constants/colors";
+import { getImportanceBorderColor } from "./helpers";
+import { Badge, InitialsAvatar } from "../../common/ui";
 
 export default function CircularCard({ c }: { c: CircularRow }) {
   const [expanded, setExpanded] = useState(false);
@@ -13,90 +13,74 @@ export default function CircularCard({ c }: { c: CircularRow }) {
   const hasMoreContent = c.content.length > 200;
   const attachments = c.attachments ?? [];
 
+  const level = c.importanceLevel;
   return (
-    <div className="rounded-xl sm:rounded-2xl overflow-hidden bg-elev-1 border border-line w-full min-w-0 break-words">
-      <div
-        className="h-1"
-        style={{ background: getImportanceBorderColor(c.importanceLevel) }}
-      />
+    <article className="relative flex min-w-0 flex-col overflow-hidden rounded-2xl border border-line bg-elev-1 pl-1 break-words">
+      <span className="absolute inset-y-0 left-0 w-1" style={{ background: getImportanceBorderColor(level) }} aria-hidden />
+      <div className="flex flex-1 flex-col p-5">
+        <div className="flex items-center justify-between gap-2">
+          <span className="truncate font-mono text-xs text-fg-subtle">{c.referenceNumber}</span>
+          <Badge tone={level === "High" ? "red" : level === "Low" ? "sky" : "gold"}>{level || "Medium"}</Badge>
+        </div>
 
-      <div className="p-3 sm:p-4 space-y-2 sm:space-y-3">
-        <span className="text-xs text-fg-subtle font-mono block truncate">
-          {c.referenceNumber}
-        </span>
+        <h3 className="mt-2 text-[15px] font-semibold leading-snug text-fg">{c.subject}</h3>
 
-        <h3 className="text-base sm:text-lg font-bold text-fg">
-          {c.subject}
-        </h3>
-
-        <p className="text-sm text-fg-muted whitespace-pre-wrap break-words">
+        <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-fg-muted">
           {expanded ? c.content : contentPreview}
           {hasMoreContent && (
-            <button
-              type="button"
-              onClick={() => setExpanded(!expanded)}
-              className="ml-1 text-primary hover:text-primary text-sm font-medium"
-            >
+            <button type="button" onClick={() => setExpanded(!expanded)} className="ml-1 text-sm font-medium text-primary hover:underline">
               {expanded ? "Show less" : "Show more"}
             </button>
           )}
         </p>
 
         {attachments.length > 0 && (
-          <div className="flex flex-col gap-2">
-            <span className="text-xs font-medium text-fg-muted flex items-center gap-1">
-              <FileText size={14} /> Attachments
-            </span>
-            <div className="flex flex-wrap gap-2">
-              {attachments.map((url, i) => (
-                <a
-                  key={url}
-                  href={url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary/10 text-primary text-sm border border-primary/30 hover:bg-primary/20 transition"
-                >
-                  <ExternalLink size={14} className="shrink-0" />
-                  <span className="truncate max-w-[140px] sm:max-w-[200px]">
-                    Attachment {i + 1}
-                  </span>
-                </a>
-              ))}
-            </div>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {attachments.map((url, i) => (
+              <a
+                key={url}
+                href={url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 py-1 text-xs font-medium text-fg transition-colors hover:bg-elev-2"
+              >
+                <FileText size={13} className="shrink-0 text-fg-subtle" />
+                Attachment {i + 1}
+                <ExternalLink size={12} className="shrink-0 text-fg-faint" />
+              </a>
+            ))}
           </div>
         )}
 
         {(c.recipients?.length > 0 || c.targetClass) && (
-          <div className="flex flex-wrap gap-1.5 text-xs">
+          <div className="mt-3 flex flex-wrap gap-1.5">
             {c.targetClass && (
-              <span className="px-2 py-0.5 rounded-lg bg-primary/20 text-primary">
-                {c.targetClass.name}{c.targetClass.section ? ` ${c.targetClass.section}` : ""}
-              </span>
+              <Badge tone="navy">
+                {c.targetClass.name}
+                {c.targetClass.section ? ` ${c.targetClass.section}` : ""}
+              </Badge>
             )}
-            {(c.recipients ?? []).filter((r) => r !== "all").map((r) => (
-              <span key={r} className="px-2 py-0.5 rounded-lg bg-elev-2 text-fg capitalize">
-                {r}
-              </span>
-            ))}
+            {(c.recipients ?? [])
+              .filter((r) => r !== "all")
+              .map((r) => (
+                <span key={r} className="rounded-full border border-line px-2.5 py-0.5 text-xs capitalize text-fg-muted">
+                  {r}
+                </span>
+              ))}
           </div>
         )}
-        <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-2 pt-3 border-t border-line">
-          <div className="flex items-center gap-2 text-sm text-fg min-w-0">
-            <div
-              className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-semibold"
-              style={{ background: CIRCULAR_PUBLISHED_GREEN }}
-            >
-              {getInitial(c.issuedBy?.name)}
-            </div>
-            <span className="truncate">{c.issuedBy?.name}</span>
-          </div>
 
-          <div className="flex items-center gap-1 text-fg-muted text-sm shrink-0">
-            <Calendar size={14} />
+        <div className="mt-auto flex items-center justify-between gap-3 border-t border-line pt-3 [margin-top:max(1rem,auto)]">
+          <span className="flex min-w-0 items-center gap-2 text-sm text-fg">
+            <InitialsAvatar name={c.issuedBy?.name || "?"} size="sm" />
+            <span className="truncate">{c.issuedBy?.name || "—"}</span>
+          </span>
+          <span className="flex shrink-0 items-center gap-1 text-xs text-fg-subtle">
+            <Calendar size={13} />
             {formatDate(c.date)}
-          </div>
+          </span>
         </div>
       </div>
-    </div>
+    </article>
   );
 }

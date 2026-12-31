@@ -1,21 +1,18 @@
 'use client';
 
-import {
-  Funnel,
-  List,
-  Clock,
-  CheckCircle,
-  AlertTriangle,
-  BookOpen,
-} from "lucide-react";
+import { BookOpen } from 'lucide-react';
+import { Segmented, SelectInput } from '../../common/ui';
+import { useParentT } from "@/app/_components/i18n/parent/ParentI18n";
+
+export type HomeworkStatusFilter = 'All' | 'Pending' | 'Late' | 'Submitted';
 
 interface HomeworkFiltersProps {
   subject: string;
-  status: string;
+  status: HomeworkStatusFilter;
   onSubjectChange: (subject: string) => void;
-  onStatusChange: (status: string) => void;
-  filteredCount: number;
+  onStatusChange: (status: HomeworkStatusFilter) => void;
   availableSubjects: string[];
+  counts: Record<HomeworkStatusFilter, number>;
 }
 
 export default function HomeworkFilters({
@@ -23,96 +20,42 @@ export default function HomeworkFilters({
   status,
   onSubjectChange,
   onStatusChange,
-  filteredCount,
   availableSubjects,
+  counts,
 }: HomeworkFiltersProps) {
-  const statusOptions = [
-    { label: "All", icon: List },
-    { label: "Pending", icon: Clock },
-    { label: "Submitted", icon: CheckCircle },
-    { label: "Late", icon: AlertTriangle },
-  ];
-
+  const { t } = useParentT();
+  const label = (s: HomeworkStatusFilter, text: string) => (
+    <span className="inline-flex items-center gap-1.5">
+      {text}
+      <span className="tabular-nums text-fg-faint">{counts[s]}</span>
+    </span>
+  );
   return (
-    <section className="rounded-2xl p-6 lg:p-7 space-y-6 bg-elev-1 border border-line">
-
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <h3 className="text-lg font-semibold">Filter Homework</h3>
-          <p className="text-sm text-fg-muted">
-            Find assignments quickly
-          </p>
-        </div>
-
-        <span className="self-start sm:self-auto rounded-full border border-primary/30 px-4 py-2 text-sm text-primary">
-          {filteredCount} Results
-        </span>
-      </div>
-
-      {/* Filters */}
-      <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
-
-        {/* Subject Filter */}
-        <div className="lg:col-span-2">
-          <label className="block text-sm font-semibold text-fg-muted mb-2 flex items-center gap-2">
-            <BookOpen className="w-4 h-4 text-primary" />
-            Select Subject
-          </label>
-
-          <select
-            value={subject}
-            onChange={(e) => onSubjectChange(e.target.value)}
-            className="w-full rounded-xl px-4 py-3 
-               somu text-fg 
-               border border-line-strong 
-               outline-none focus:border-primary 
-               transition appearance-none"
-          >
-            <option value="All Subjects" className="bg-surface text-fg">
-              All Subjects
-            </option>
-
-            {availableSubjects.map((subj) => (
-              <option
-                key={subj}
-                value={subj}
-                className="bg-surface text-fg"
-              >
-                {subj}
-              </option>
-            ))}
-          </select>
-        </div>
-        {/* Status Filter */}
-        <div className="lg:col-span-3">
-          <label className="block text-sm font-semibold text-fg-muted mb-2 flex items-center gap-2">
-            <Funnel className="w-4 h-4 text-primary" />
-            Filter by Status
-          </label>
-
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            {statusOptions.map(({ label, icon: Icon }) => {
-              const isActive = status === label;
-
-              return (
-                <button
-                  key={label}
-                  onClick={() => onStatusChange(label)}
-                  className={`flex flex-col items-center justify-center gap-1.5 px-4 py-3 rounded-xl text-sm font-medium transition-all border somu
-                    ${isActive
-                      ? "bg-primary/10  border-primary text-primary "
-                      : "border-line-strong text-fg-muted hover:border-line-strong hover:bg-elev-2"
-                    }`}
-                >
-                  <Icon className="w-4 h-4" />
-                  {label}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      </div>
-    </section>
+    <div className="flex flex-col gap-3 border-b border-line px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+      <Segmented
+        value={status}
+        onChange={onStatusChange}
+        options={[
+          { value: 'All', label: label('All', t('common.all')) },
+          { value: 'Pending', label: label('Pending', t('hw.kpi.due')) },
+          { value: 'Late', label: label('Late', t('hw.kpi.overdue')) },
+          { value: 'Submitted', label: label('Submitted', t('hw.kpi.submitted')) },
+        ]}
+      />
+      <SelectInput
+        icon={BookOpen}
+        value={subject}
+        onChange={(e) => onSubjectChange(e.target.value)}
+        aria-label={t('hw.f.subject')}
+        className="h-10 sm:w-56"
+      >
+        <option value="All Subjects">{t('hw.f.allSubjects')}</option>
+        {availableSubjects.map((subj) => (
+          <option key={subj} value={subj}>
+            {subj}
+          </option>
+        ))}
+      </SelectInput>
+    </div>
   );
 }

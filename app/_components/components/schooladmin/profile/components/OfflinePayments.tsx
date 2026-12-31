@@ -174,23 +174,23 @@ export const OfflinePayments = ({ studentId, studentName, remainingFee, onPaymen
         <div className="bg-elev-1 border border-line rounded-[2rem] p-4 sm:p-6">
             <div className="flex items-center justify-between mb-6">
                 <h3 className="text-lg font-semibold text-fg flex items-center gap-2">
-                    <CreditCard className="w-5 h-5 text-blue-700 dark:text-blue-400 flex-shrink-0" /> Offline Payments
+                    <CreditCard className="w-5 h-5 text-primary flex-shrink-0" /> Offline Payments
                 </h3>
                 <button
                     onClick={() => setShowModal(!showModal)}
-                    className="px-4 py-2 bg-blue-500/20 border border-blue-500/30 rounded-xl text-blue-700 dark:text-blue-400 hover:bg-blue-500/30 text-sm font-semibold flex items-center gap-2 transition-colors"
+                    className="px-4 py-2 bg-primary/10 border border-primary/25 rounded-xl text-primary hover:bg-primary/15 text-sm font-semibold flex items-center gap-2 transition-colors"
                 >
                     <Plus size={16} className={`transform transition-transform ${showModal ? 'rotate-45' : ''}`} />
                     {showModal ? 'Cancel' : 'Record Payment'}
                 </button>
             </div>
 
-            <div className="bg-blue-500/10 border border-blue-500/20 rounded-xl p-4 text-sm">
-                <p className="text-blue-700 dark:text-blue-300">
+            <div className="bg-primary/5 border border-primary/20 rounded-xl p-4 text-sm">
+                <p className="text-primary">
                     <span className="font-semibold">Remaining Fee:</span>{" "}
                     <span className="text-lg font-bold">₹{currentRemainingFee.toLocaleString("en-IN")}</span>
                 </p>
-                <p className="text-blue-800 dark:text-blue-200 text-xs mt-2">
+                <p className="text-fg-muted text-xs mt-2">
                     Record cash, cheque, bank transfer, or demand draft payments manually.
                 </p>
             </div>
@@ -206,7 +206,7 @@ export const OfflinePayments = ({ studentId, studentName, remainingFee, onPaymen
                             <select
                                 value={formData.method}
                                 onChange={(e) => setFormData({ ...formData, method: e.target.value as OfflinePaymentMethod })}
-                                className="w-full bg-well border border-line rounded-xl px-4 py-2.5 text-fg text-sm outline-none focus:ring-1 focus:ring-blue-400/50"
+                                className="w-full bg-well border border-line rounded-xl px-4 py-2.5 text-fg text-sm outline-none focus:border-primary focus:ring-4 focus:ring-primary/10"
                             >
                                 <option value="CASH">Cash</option>
                                 <option value="CHEQUE">Cheque</option>
@@ -223,7 +223,7 @@ export const OfflinePayments = ({ studentId, studentName, remainingFee, onPaymen
                                 value={formData.amount}
                                 onChange={(e) => setFormData({ ...formData, amount: e.target.value })}
                                 placeholder="0"
-                                className="w-full bg-well border border-line rounded-xl px-4 py-2.5 text-fg text-sm outline-none focus:ring-1 focus:ring-blue-400/50"
+                                className="w-full bg-well border border-line rounded-xl px-4 py-2.5 text-fg text-sm outline-none focus:border-primary focus:ring-4 focus:ring-primary/10"
                                 required
                             />
                         </div>
@@ -261,7 +261,7 @@ export const OfflinePayments = ({ studentId, studentName, remainingFee, onPaymen
                                                 </span>
                                                 <input
                                                     type="checkbox"
-                                                    className="w-4 h-4 rounded border-line-strong accent-blue-500"
+                                                    className="w-4 h-4 rounded border-line-strong accent-primary"
                                                     checked={checked}
                                                     onChange={() => toggleHead(opt.head)}
                                                 />
@@ -280,7 +280,7 @@ export const OfflinePayments = ({ studentId, studentName, remainingFee, onPaymen
                                     value={formData.referenceNumber}
                                     onChange={(e) => setFormData({ ...formData, referenceNumber: e.target.value })}
                                     placeholder="e.g., 123456"
-                                    className="w-full bg-well border border-line rounded-xl px-4 py-2.5 text-fg text-sm outline-none focus:ring-1 focus:ring-blue-400/50"
+                                    className="w-full bg-well border border-line rounded-xl px-4 py-2.5 text-fg text-sm outline-none focus:border-primary focus:ring-4 focus:ring-primary/10"
                                     required
                                 />
                             </div>
@@ -294,7 +294,7 @@ export const OfflinePayments = ({ studentId, studentName, remainingFee, onPaymen
                                     value={formData.bankName}
                                     onChange={(e) => setFormData({ ...formData, bankName: e.target.value })}
                                     placeholder="e.g., HDFC Bank"
-                                    className="w-full bg-well border border-line rounded-xl px-4 py-2.5 text-fg text-sm outline-none focus:ring-1 focus:ring-blue-400/50"
+                                    className="w-full bg-well border border-line rounded-xl px-4 py-2.5 text-fg text-sm outline-none focus:border-primary focus:ring-4 focus:ring-primary/10"
                                     required
                                 />
                             </div>
@@ -307,7 +307,7 @@ export const OfflinePayments = ({ studentId, studentName, remainingFee, onPaymen
                                 onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                                 placeholder="e.g., Lab fee payment"
                                 rows={2}
-                                className="w-full bg-well border border-line rounded-xl px-4 py-2.5 text-fg text-sm outline-none focus:ring-1 focus:ring-blue-400/50"
+                                className="w-full bg-well border border-line rounded-xl px-4 py-2.5 text-fg text-sm outline-none focus:border-primary focus:ring-4 focus:ring-primary/10"
                             />
                         </div>
 
@@ -327,7 +327,7 @@ export const OfflinePayments = ({ studentId, studentName, remainingFee, onPaymen
                             <button
                                 type="submit"
                                 disabled={loading}
-                                className="px-4 py-2 bg-blue-500/20 border border-blue-500/30 rounded-xl text-blue-700 dark:text-blue-400 text-sm font-semibold hover:bg-blue-500/30 disabled:opacity-60"
+                                className="px-4 py-2 bg-primary/10 border border-primary/25 rounded-xl text-primary text-sm font-semibold hover:bg-primary/15 disabled:opacity-60"
                             >
                                 {loading ? "Recording..." : "Record Payment"}
                             </button>

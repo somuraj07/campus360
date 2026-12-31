@@ -5,17 +5,16 @@ import {
   ArrowLeft,
   Check,
   X,
-  Paperclip,
   Send,
   UserPlus,
-  Phone,
-  Video,
   PhoneOff,
 } from "lucide-react";
 import { useSession } from "next-auth/react";
 import { fetchMessages as fetchMessagesApi, sendMessage } from "@/lib/api/communication";
 import { Chat } from "./ChatList";
 import TimellyLoader from "../../common/TimellyLoader";
+import { useParentT } from "@/app/_components/i18n/parent/ParentI18n";
+import { InitialsAvatar } from "../../common/ui";
 
 type Message = {
   id: string;
@@ -41,6 +40,8 @@ export default function ChatWindow({
   onEndChat,
   variant = "teacher",
 }: Props) {
+  // English for teachers; follows the parent portal language when rendered inside it.
+  const { t } = useParentT();
   const { data: session } = useSession();
   const [messages, setMessages] = useState<Message[]>([]);
   const [messageInput, setMessageInput] = useState("");
@@ -100,50 +101,25 @@ export default function ChatWindow({
             <button
               onClick={onBack}
               className="lg:hidden text-fg shrink-0 p-1 -m-1 touch-manipulation"
-              aria-label="Back to conversations"
+              aria-label={t("chat.back")}
             >
               <ArrowLeft size={22} />
             </button>
 
-            <img
-              src={chat.avatar}
-              alt={chat.parent}
-              className="w-9 h-9 sm:w-10 sm:h-10 rounded-full object-cover shrink-0"
-            />
+            <InitialsAvatar name={chat.parent} src={chat.avatar} />
 
             <div className="min-w-0">
               <p className="font-semibold text-fg truncate">
                 {chat.parent}
               </p>
               <p className="text-xs md:text-sm text-primary truncate">
-                {variant === "parent" ? `Requested for ${chat.student}` : `Parent of ${chat.student}`}
+                {variant === "parent" ? t("chat.about", { name: chat.student }) : `Parent of ${chat.student}`}
               </p>
             </div>
           </div>
 
           {/* Right Actions */}
           <div className="flex items-center gap-1 sm:gap-2 shrink-0">
-
-            {/* Voice & Video (Only if Approved and not ended) */}
-            {canChat && (
-              <>
-                <button
-                  onClick={() => alert("Starting voice call...")}
-                  className="p-2 sm:p-2 rounded-full hover:bg-elev-3 active:bg-elev-3 text-fg-muted hover:text-fg transition touch-manipulation min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 flex items-center justify-center"
-                  aria-label="Voice call"
-                >
-                  <Phone size={20} />
-                </button>
-
-                <button
-                  onClick={() => alert("Starting video call...")}
-                  className="p-2 sm:p-2 rounded-full hover:bg-elev-3 active:bg-elev-3 text-fg-muted hover:text-fg transition touch-manipulation min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 flex items-center justify-center"
-                  aria-label="Video call"
-                >
-                  <Video size={20} />
-                </button>
-              </>
-            )}
 
             {/* Approve / Reject: only teacher sees these */}
             {isPending && variant === "teacher" && (
@@ -190,10 +166,10 @@ export default function ChatWindow({
           </div>
 
           <p className="text-lg text-fg">
-            {chat.parent} wants to connect with you
+            {variant === "parent" ? t("chat.waitingTitle", { name: chat.parent }) : `${chat.parent} wants to connect with you`}
           </p>
           <p className="text-sm text-fg-subtle mt-2">
-            Approve to start chatting
+            {variant === "parent" ? t("chat.waitingDesc") : "Approve to start chatting"}
           </p>
         </div>
       )}
@@ -202,17 +178,17 @@ export default function ChatWindow({
         <div className="flex-1 flex flex-col p-3 sm:p-4 overflow-hidden min-h-0">
           {isEnded && (
             <p className="text-center text-amber-700 dark:text-amber-400 text-sm py-2 border-b border-line mb-2">
-              Chat ended by the teacher. No new messages can be sent.
+              {t("chat.ended")}
             </p>
           )}
           <div className="flex-1 space-y-3 overflow-y-auto">
             {loadingMessages ? (
               <div className="py-4">
-                <TimellyLoader compact bare title="Loading messages" steps={["Chat"]} />
+                <TimellyLoader compact bare title={t("chat.loadingMessages")} steps={[t("nav.chat")]} />
               </div>
             ) : messages.length === 0 ? (
               <div className="text-center text-fg-muted text-sm py-4">
-                {isEnded ? "No messages in this chat." : "No messages yet. Start the conversation."}
+                {isEnded ? t("chat.noMessagesEnded") : t("chat.noMessages")}
               </div>
             ) : (
               messages.map((m) => {
@@ -237,17 +213,13 @@ export default function ChatWindow({
 
       {isRejected && (
         <div className="flex-1 flex items-center justify-center text-fg-muted text-sm">
-          This conversation has been closed.
+          {t("chat.closed")}
         </div>
       )}
 
       {/* ================= Input ================= */}
       {!isRejected && !isEnded && (
         <div className="p-3 sm:p-4 pb-4 border-t border-line flex items-center gap-2 sm:gap-3 shrink-0">
-          <button type="button" className="text-fg-muted shrink-0 p-2 -m-2 touch-manipulation" aria-label="Attach file">
-            <Paperclip size={20} />
-          </button>
-
           <input
             disabled={isPending || !canChat}
             value={messageInput}
@@ -261,8 +233,10 @@ export default function ChatWindow({
             className="flex-1 min-w-0 bg-elev-1 rounded-xl px-4 py-3 sm:py-2.5 text-base sm:text-sm outline-none text-fg disabled:opacity-40"
             placeholder={
               isPending
-                ? "Approve request to start chatting…"
-                : "Type a message…"
+                ? variant === "parent"
+                  ? t("chat.waitingDesc")
+                  : "Approve request to start chatting…"
+                : t("chat.typeMessage")
             }
           />
 
@@ -270,7 +244,7 @@ export default function ChatWindow({
             disabled={isPending || !canChat || sending}
             onClick={handleSend}
             className="text-primary disabled:opacity-40 p-2 -m-2 touch-manipulation min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 flex items-center justify-center"
-            aria-label="Send message"
+            aria-label={t("chat.send")}
           >
             <Send size={20} />
           </button>

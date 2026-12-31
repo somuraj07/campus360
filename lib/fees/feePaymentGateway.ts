@@ -5,11 +5,12 @@
 
 export type FeeReportColumn = "Cash" | "OTHERS" | "ONLINE PAYMENT" | "Cheque" | "DD";
 
-/** Maps free-text or legacy values to a stable DB gateway code (OFFLINE_* or HYPERPG). */
+/** Maps free-text or legacy values to a stable DB gateway code (OFFLINE_*, UPI_ONLINE, or the retired HYPERPG). */
 export function canonicalizeGatewayForStorage(raw: string): string {
   const u = String(raw || "").trim().toUpperCase();
   if (!u) return "OFFLINE_CASH";
   if (u === "HYPERPG") return "HYPERPG";
+  if (u === "UPI_ONLINE") return "UPI_ONLINE";
   if (u.startsWith("OFFLINE_")) return u;
   if (u === "OFFLINE") return "OFFLINE_CASH";
   if (u === "CASH") return "OFFLINE_CASH";
@@ -31,10 +32,10 @@ export function canonicalizeGatewayForStorage(raw: string): string {
   return u;
 }
 
-/** True when payment was collected offline at school (not online gateway). */
+/** True when payment was collected offline at school (not paid online from the parent portal). */
 export function isOfflinePaymentGateway(gateway?: string | null): boolean {
   const g = String(gateway || "").trim().toUpperCase();
-  if (!g || g === "HYPERPG") return false;
+  if (!g || g === "HYPERPG" || g === "UPI_ONLINE") return false;
   if (g.startsWith("OFFLINE_")) return true;
   return ["CASH", "CHEQUE", "CHQ", "DD", "UPI", "BANK", "BANK_TRANSFER", "CARD", "OTHERS", "OFFLINE"].includes(g);
 }
@@ -48,6 +49,7 @@ export function feeReportColumnFromGateway(gateway?: string | null): FeeReportCo
   if (normalized === "DD") return "DD";
   if (
     normalized === "HYPERPG" ||
+    normalized === "UPI_ONLINE" ||
     normalized === "ONLINE" ||
     normalized === "UPI" ||
     normalized === "BANK_TRANSFER" ||
@@ -67,6 +69,7 @@ export function paymentTypeExportLabel(gateway?: string | null): string {
   if (!m) return "-";
   if (m === "OFFLINE" || m === "CASH" || m === "OFFLINE_CASH") return "Cash";
   if (m === "HYPERPG") return "Online (payment gateway)";
+  if (m === "UPI_ONLINE") return "Online (UPI, parent portal)";
   if (m === "UPI" || m === "OFFLINE_UPI") return "UPI";
   if (m === "CHEQUE" || m === "OFFLINE_CHEQUE") return "Cheque";
   if (m === "DD" || m === "OFFLINE_DD") return "Demand Draft (DD)";

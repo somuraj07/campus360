@@ -1,6 +1,7 @@
 "use client";
 
-import { Zap, Settings, PlusCircle, AlertCircle } from "lucide-react";
+import { Layers, ListPlus, Plus, SlidersHorizontal } from "lucide-react";
+import { Alert, btnClass } from "../../../common/ui";
 import { ModifyFeeModal, type FeeModifyResult } from "./ModifyFeeModal";
 import { AddExtraFeeModal } from "./AddExtraFeeModal";
 import { AssignFeeHeadsCatalogModal } from "./AssignFeeHeadsCatalogModal";
@@ -94,65 +95,55 @@ export const FeesBreakdown = (props: Props) => {
   } = useFeesBreakdownState(props);
 
   return (
-    <div className="min-w-0 rounded-2xl border border-line bg-elev-1 p-5 sm:p-6">
-      {feesRecordingDisabled ? (
-        <div className="mb-4 flex items-start gap-2 rounded-xl border border-red-500/35 bg-red-500/10 px-3 py-2.5 text-sm text-red-800 dark:text-red-200">
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-          <span>
-            <span className="font-semibold text-red-800 dark:text-red-100">Inactive student.</span> You cannot record fees for this student.
+    <section className="min-w-0 overflow-hidden rounded-2xl border border-line bg-elev-1">
+      <div className="flex flex-col gap-3 border-b border-line px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex min-w-0 items-start gap-3">
+          <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+            <Layers size={16} />
           </span>
+          <div className="min-w-0">
+            <h2 className="text-[15px] font-semibold text-fg">Fee breakdown</h2>
+            <p className="mt-0.5 text-xs text-fg-subtle">Fee heads, discounts and dues for the current academic year</p>
+          </div>
         </div>
-      ) : null}
-      {residencyAdjustmentNote ? (
-        <div className="mb-4 rounded-xl border border-primary/30 bg-primary/10 px-3 py-2.5 text-sm text-primary">
-          {residencyAdjustmentNote}
-        </div>
-      ) : null}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between mb-4 sm:mb-6 min-w-0">
-        <h3 className="text-base sm:text-lg font-semibold text-fg flex items-center gap-2 min-w-0">
-          <Zap className="w-5 h-5 text-amber-700 dark:text-amber-400 flex-shrink-0" />
-          <span className="leading-tight">Fees Breakdown</span>
-        </h3>
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto sm:flex-wrap sm:justify-end">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() => !feesRecordingDisabled && setShowAssignFeeHeadsCatalog(true)}
             disabled={feesRecordingDisabled}
-            className="inline-flex items-center justify-center gap-2 px-3 py-2.5 min-h-[44px] touch-manipulation bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/35 text-sky-800 dark:text-sky-100 rounded-lg text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-40"
+            className={btnClass("secondary", "sm")}
           >
-            <PlusCircle className="w-4 h-4 flex-shrink-0" />
+            <ListPlus size={14} />
             Assign from catalog
           </button>
           <button
             type="button"
             onClick={() => !feesRecordingDisabled && setShowAddExtraFee(true)}
             disabled={feesRecordingDisabled}
-            className="inline-flex items-center justify-center gap-2 px-3 py-2.5 min-h-[44px] touch-manipulation bg-elev-1 hover:bg-elev-3 border border-line text-fg rounded-lg text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-40"
+            className={btnClass("secondary", "sm")}
           >
-            <PlusCircle className="w-4 h-4 flex-shrink-0" />
-            Add Extra Fee
+            <Plus size={14} />
+            Add extra fee
           </button>
           <button
             type="button"
             onClick={() => void openModifyFeeModal()}
             disabled={feesRecordingDisabled || modifyFeeOpening}
-            className="inline-flex items-center justify-center gap-2 px-3 py-2.5 min-h-[44px] touch-manipulation bg-elev-1 hover:bg-elev-3 border border-line text-fg rounded-lg text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-40"
+            className={btnClass("secondary", "sm")}
           >
-            <Settings className="w-4 h-4 flex-shrink-0" />
-            {modifyFeeOpening ? "Refreshing..." : "Edit Fee Setup"}
+            <SlidersHorizontal size={14} />
+            {modifyFeeOpening ? "Refreshing…" : "Edit fee setup"}
           </button>
-          {/* {payments.length > 0 && (
-            <button
-              onClick={handleDownloadReceipt}
-              disabled={isGeneratingReceipt}
-              className="flex items-center gap-2 px-4 py-2 bg-blue-500 hover:bg-blue-600 disabled:bg-elev-3 disabled:cursor-not-allowed text-white rounded-lg text-sm font-semibold transition-colors"
-            >
-              <Download className="w-4 h-4" />
-              {isGeneratingReceipt ? "Generating..." : "Download Receipt"}
-            </button>
-          )} */}
         </div>
       </div>
+
+      <div className="space-y-6 p-5 sm:p-6">
+      {feesRecordingDisabled ? (
+        <Alert tone="error">
+          <span className="font-semibold">Inactive student.</span> You cannot record fees for this student.
+        </Alert>
+      ) : null}
+      {residencyAdjustmentNote ? <Alert tone="info">{residencyAdjustmentNote}</Alert> : null}
 
       <FeeSummaryCards
         displayTotalAmount={cardTotalAmount}
@@ -192,6 +183,8 @@ export const FeesBreakdown = (props: Props) => {
         paymentProgressRows={paymentProgressRows}
         feeBreakdown={feeBreakdown}
       />
+
+      </div>
 
       {/* Hidden Receipt Section for PDF */}
       <FeeReceiptPrintLayout
@@ -304,6 +297,6 @@ export const FeesBreakdown = (props: Props) => {
         onCancel={() => setPayingHead(null)}
         onSubmit={submitHeadPayment}
       />
-    </div>
+    </section>
   );
 };

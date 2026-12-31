@@ -1,4 +1,4 @@
-import PrimaryButton from "../../../../common/PrimaryButton";
+import { Segmented, btnClass, fieldClass, fieldLabelClass } from "../../../../common/ui";
 import { HEAD_OF_ACCOUNT_OPTIONS, type FormState } from "./pettyCashTypes";
 
 export function PettyCashForm({
@@ -17,83 +17,89 @@ export function PettyCashForm({
   onResetForm: () => void;
 }) {
   return (
-    <>
-      <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
-        <div>
-          <label className="mb-1 block text-xs text-fg-muted">Head of Account</label>
-          <select
-            value={form.headOfAccount}
-            onChange={(e) => onFormChange((prev) => ({ ...prev, headOfAccount: e.target.value }))}
-            className="h-11 w-full rounded-lg border px-3.5 border-line-strong bg-surface text-sm text-fg placeholder:text-fg-faint transition focus:border-primary focus:outline-none focus:ring-4 focus:ring-primary/10"
-          >
-            <option value="">Select head</option>
-            {HEAD_OF_ACCOUNT_OPTIONS.map((head) => (
-              <option key={head} value={head}>
-                {head}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div>
-          <label className="mb-1 block text-xs text-fg-muted">Amount (INR)</label>
+    <form
+      className="space-y-4"
+      onSubmit={(e) => {
+        e.preventDefault();
+        onSubmit();
+      }}
+    >
+      <label className="block">
+        <span className={fieldLabelClass}>Head of account</span>
+        <select
+          value={form.headOfAccount}
+          onChange={(e) => onFormChange((prev) => ({ ...prev, headOfAccount: e.target.value }))}
+          className={fieldClass}
+        >
+          <option value="">Select head</option>
+          {HEAD_OF_ACCOUNT_OPTIONS.map((head) => (
+            <option key={head} value={head}>
+              {head}
+            </option>
+          ))}
+        </select>
+      </label>
+      <div className="grid grid-cols-2 gap-3">
+        <label className="block">
+          <span className={fieldLabelClass}>Amount (₹)</span>
           <input
             type="number"
+            inputMode="decimal"
             value={form.amount}
             onChange={(e) => onFormChange((prev) => ({ ...prev, amount: e.target.value }))}
-            className="h-11 w-full rounded-lg border px-3.5 border-line-strong bg-surface text-sm text-fg placeholder:text-fg-faint transition focus:border-primary focus:outline-none focus:ring-4 focus:ring-primary/10"
+            className={`${fieldClass} tabular-nums`}
             placeholder="0"
           />
-        </div>
-        <div>
-          <label className="mb-1 block text-xs text-fg-muted">Expense Date</label>
+        </label>
+        <label className="block">
+          <span className={fieldLabelClass}>Date</span>
           <input
             type="date"
             value={form.expenseDate}
             onChange={(e) => onFormChange((prev) => ({ ...prev, expenseDate: e.target.value }))}
-            className="h-11 w-full rounded-lg border px-3.5 border-line-strong bg-surface text-sm text-fg placeholder:text-fg-faint transition focus:border-primary focus:outline-none focus:ring-4 focus:ring-primary/10"
+            className={fieldClass}
           />
-        </div>
-        <div>
-          <label className="mb-1 block text-xs text-fg-muted">Type of Voucher</label>
-          <select
-            value={form.paymentType}
-            onChange={(e) => onFormChange((prev) => ({ ...prev, paymentType: e.target.value as "CASH" | "ONLINE" }))}
-            className="h-11 w-full rounded-lg border px-3.5 border-line-strong bg-surface text-sm text-fg placeholder:text-fg-faint transition focus:border-primary focus:outline-none focus:ring-4 focus:ring-primary/10"
-          >
-            <option value="CASH">Cash</option>
-            <option value="ONLINE">Online</option>
-          </select>
-        </div>
-        <div className="md:col-span-2">
-          <label className="mb-1 block text-xs text-fg-muted">Description (optional)</label>
-          <textarea
-            value={form.description}
-            onChange={(e) => onFormChange((prev) => ({ ...prev, description: e.target.value }))}
-            className="w-full min-h-[160px] rounded-xl border border-line bg-well px-4 py-2.5 text-fg"
-            placeholder="Notes / vendor / purpose"
-            maxLength={1000}
-            rows={6}
-          />
-          <p className="mt-1 text-[11px] text-fg-subtle">{form.description.length}/1000</p>
-        </div>
+        </label>
       </div>
-
-      <div className="mt-4 flex flex-wrap items-center gap-2">
-        <PrimaryButton
-          title={saving ? "Saving..." : editingId ? "Update Expense" : "Add Expense"}
-          loading={saving}
-          onClick={onSubmit}
+      <div>
+        <span className={fieldLabelClass}>Voucher type</span>
+        <Segmented<"CASH" | "ONLINE">
+          value={form.paymentType}
+          onChange={(v) => onFormChange((prev) => ({ ...prev, paymentType: v }))}
+          options={[
+            { value: "CASH", label: "Cash" },
+            { value: "ONLINE", label: "Online" },
+          ]}
+          className="w-full [&>button]:flex-1"
         />
+      </div>
+      <label className="block">
+        <span className="mb-1.5 flex items-baseline justify-between">
+          <span className="text-[13px] font-medium text-fg">
+            Description <span className="font-normal text-fg-subtle">(optional)</span>
+          </span>
+          <span className="text-[11px] text-fg-faint tabular-nums">{form.description.length}/1000</span>
+        </span>
+        <textarea
+          value={form.description}
+          onChange={(e) => onFormChange((prev) => ({ ...prev, description: e.target.value }))}
+          className={`${fieldClass} h-auto min-h-[110px] py-2.5`}
+          placeholder="Notes, vendor or purpose"
+          maxLength={1000}
+          rows={4}
+        />
+      </label>
+
+      <div className="flex gap-2 pt-1">
+        <button type="submit" disabled={saving} className={`${btnClass("primary")} flex-1`}>
+          {saving ? "Saving…" : editingId ? "Update expense" : "Add expense"}
+        </button>
         {editingId ? (
-          <button
-            type="button"
-            onClick={onResetForm}
-            className="rounded-xl border border-line-strong px-4 py-2"
-          >
-            Cancel Edit
+          <button type="button" onClick={onResetForm} className={btnClass("secondary")}>
+            Cancel
           </button>
         ) : null}
       </div>
-    </>
+    </form>
   );
 }

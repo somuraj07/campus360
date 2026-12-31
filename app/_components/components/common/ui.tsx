@@ -38,7 +38,7 @@ export function SaPageHeader({
         >
           {eyebrow}
         </p>
-        <h1 className="text-2xl font-semibold tracking-tight text-fg sm:text-[28px]">{title}</h1>
+        <h1 className="text-[22px] font-semibold tracking-tight text-fg sm:text-[28px]">{title}</h1>
         {description && <p className="mt-1.5 max-w-2xl text-sm text-fg-subtle">{description}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2 md:justify-end">{actions}</div>}
@@ -53,7 +53,7 @@ export function Panel({
   actions,
   children,
   className = "",
-  bodyClassName = "p-5",
+  bodyClassName = "p-4 sm:p-5",
 }: {
   title?: ReactNode;
   description?: ReactNode;
@@ -66,7 +66,7 @@ export function Panel({
   return (
     <section className={`overflow-hidden rounded-2xl border border-line bg-elev-1 ${className}`}>
       {(title || actions) && (
-        <div className="flex flex-col gap-3 border-b border-line px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-3 border-b border-line px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-5 sm:py-4">
           <div className="flex min-w-0 items-start gap-3">
             {Icon && (
               <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
@@ -176,21 +176,26 @@ export function KpiCard({
   tone?: Tone;
 }) {
   return (
-    <div className="rounded-2xl border border-line bg-elev-1 p-5">
-      <div className="flex items-start justify-between gap-3">
-        <p className="text-[13px] font-medium text-fg-subtle">{label}</p>
-        <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${TONES[tone]}`}>
-          <Icon size={18} />
+    <div className="min-w-0 rounded-2xl border border-line bg-elev-1 p-4 sm:p-5">
+      <div className="flex items-start justify-between gap-2 sm:gap-3">
+        <p className="min-w-0 text-[12px] font-medium leading-snug text-fg-subtle sm:text-[13px]">{label}</p>
+        <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl sm:h-9 sm:w-9 ${TONES[tone]}`}>
+          <Icon size={17} />
         </span>
       </div>
-      <p className="mt-2 text-[28px] font-semibold leading-none tracking-tight text-fg tabular-nums">{value}</p>
-      {hint && <p className="mt-2.5 text-xs text-fg-subtle">{hint}</p>}
+      <p className="mt-2 truncate text-[22px] font-semibold leading-none tracking-tight text-fg tabular-nums sm:text-[28px]">{value}</p>
+      {hint && <div className="mt-2 text-[11px] leading-snug text-fg-subtle sm:mt-2.5 sm:text-xs">{hint}</div>}
     </div>
   );
 }
 
-export function KpiGrid({ children }: { children: ReactNode }) {
-  return <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">{children}</div>;
+/** `phoneCols={2}` keeps a 2-up grid on phones (short values only — counts, %, grades). */
+export function KpiGrid({ children, phoneCols = 1 }: { children: ReactNode; phoneCols?: 1 | 2 }) {
+  return (
+    <div className={`grid gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-4 ${phoneCols === 2 ? "grid-cols-2" : "grid-cols-1"}`}>
+      {children}
+    </div>
+  );
 }
 
 export function Badge({ tone = "navy", children, dot = false }: { tone?: Tone; children: ReactNode; dot?: boolean }) {
@@ -219,11 +224,11 @@ export function InitialsAvatar({
 }: {
   name: string;
   src?: string | null;
-  size?: "sm" | "md" | "lg";
+  size?: "sm" | "md" | "lg" | "xl";
   /** Gold tile with navy letters, for use on the navy hero headers. */
   onDark?: boolean;
 }) {
-  const dims = size === "lg" ? "h-14 w-14 text-lg" : size === "sm" ? "h-8 w-8 text-[11px]" : "h-10 w-10 text-sm";
+  const dims = size === "xl" ? "h-24 w-24 text-3xl sm:h-28 sm:w-28" : size === "lg" ? "h-14 w-14 text-lg" : size === "sm" ? "h-8 w-8 text-[11px]" : "h-10 w-10 text-sm";
   const initials =
     name
       .split(/\s+/)
@@ -231,7 +236,7 @@ export function InitialsAvatar({
       .slice(0, 2)
       .map((w) => w[0]?.toUpperCase())
       .join("") || "?";
-  const tone = onDark ? "bg-accent text-[#1E3A5F]" : AVATAR_TONES[[...name].reduce((a, c) => a + c.charCodeAt(0), 0) % AVATAR_TONES.length];
+  const tone = onDark ? "bg-accent text-on-accent" : AVATAR_TONES[[...name].reduce((a, c) => a + c.charCodeAt(0), 0) % AVATAR_TONES.length];
   if (src?.trim()) {
     return <img src={src} alt="" className={`${dims} shrink-0 rounded-xl object-cover ring-1 ring-line`} loading="lazy" />;
   }
@@ -415,7 +420,7 @@ export function Segmented<T extends string>({
   className?: string;
 }) {
   return (
-    <div role="radiogroup" className={`inline-flex rounded-xl border border-line bg-elev-2 p-1 ${className}`}>
+    <div role="radiogroup" className={`inline-flex max-w-full overflow-x-auto no-scrollbar rounded-xl border border-line bg-elev-2 p-1 ${className}`}>
       {options.map((o) => {
         const active = o.value === value;
         return (
@@ -425,7 +430,7 @@ export function Segmented<T extends string>({
             role="radio"
             aria-checked={active}
             onClick={() => onChange(o.value)}
-            className={`rounded-lg px-3.5 py-1.5 text-[13px] font-medium transition ${
+            className={`shrink-0 whitespace-nowrap rounded-lg px-3.5 py-1.5 text-[13px] font-medium transition ${
               active ? "bg-surface text-fg shadow-card" : "text-fg-subtle hover:text-fg"
             }`}
           >
@@ -505,12 +510,15 @@ export function TablePager({
   total,
   pageSize,
   onChange,
+  labels,
 }: {
   page: number;
   totalPages: number;
   total: number;
   pageSize: number;
   onChange: (p: number) => void;
+  /** Translated button text / range summary (defaults to English). */
+  labels?: { previous?: string; next?: string; range?: (from: number, to: number, total: number) => ReactNode };
 }) {
   if (total === 0) return null;
   const from = (page - 1) * pageSize + 1;
@@ -518,12 +526,18 @@ export function TablePager({
   return (
     <div className="flex flex-col items-center justify-between gap-3 border-t border-line px-5 py-3 text-xs text-fg-subtle sm:flex-row">
       <span>
-        Showing <span className="font-medium text-fg">{from}–{to}</span> of{" "}
-        <span className="font-medium text-fg">{total}</span>
+        {labels?.range ? (
+          labels.range(from, to, total)
+        ) : (
+          <>
+            Showing <span className="font-medium text-fg">{from}–{to}</span> of{" "}
+            <span className="font-medium text-fg">{total}</span>
+          </>
+        )}
       </span>
       <div className="flex items-center gap-1.5">
         <button type="button" className={btnClass("secondary", "sm")} disabled={page <= 1} onClick={() => onChange(page - 1)}>
-          Previous
+          {labels?.previous ?? "Previous"}
         </button>
         <span className="px-2 tabular-nums">
           {page} / {totalPages}
@@ -534,7 +548,7 @@ export function TablePager({
           disabled={page >= totalPages}
           onClick={() => onChange(page + 1)}
         >
-          Next
+          {labels?.next ?? "Next"}
         </button>
       </div>
     </div>

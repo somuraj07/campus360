@@ -2,6 +2,7 @@
 
 import { GraduationCap, UserPlus } from "lucide-react";
 import TimellyLoader from "../../common/TimellyLoader";
+import { EmptyState, Panel, btnClass, fieldClass, fieldLabelClass } from "../../common/ui";
 import { useAppointTeacherState } from "./shared";
 import { AppointTeacherTable } from "./shared";
 import { AppointTeacherMobileList } from "./shared";
@@ -34,95 +35,72 @@ export default function AppointTeacher({ schoolId, onRosterChange }: AppointTeac
   } = useAppointTeacherState({ schoolId, onRosterChange });
 
   return (
-    <div className="w-full max-w-6xl mx-auto bg-elev-1 rounded-xl sm:rounded-2xl border border-line text-fg overflow-hidden">
-      {/* HEADER */}
-      <div className="p-4 sm:p-5 md:p-6">
-        <h2 className="text-base sm:text-lg font-bold flex items-center gap-2">
-          <GraduationCap className="text-primary w-5 h-5 sm:w-6 sm:h-6 shrink-0" />
-          Appoint Class Teacher
-        </h2>
-        <p className="text-xs sm:text-sm text-fg-muted mt-0.5 sm:mt-1">
-          Assign one class teacher per class.
-        </p>
-      </div>
-
-      {/* FORM */}
-      <div className="border-t border-line p-4 sm:p-5 md:p-6 bg-surface">
+    <Panel
+      title="Class teachers"
+      description="One class teacher per class"
+      icon={GraduationCap}
+      bodyClassName="p-0"
+    >
+      <div className="border-b border-line px-5 py-4">
         {loading && classes.length === 0 ? (
-          <TimellyLoader
-            compact
-            bare
-            title="Loading appointments"
-            steps={["Classes", "Teachers", "Assignments"]}
-          />
+          <TimellyLoader compact bare title="Loading appointments" steps={["Classes", "Teachers", "Assignments"]} />
         ) : (
-          <div className="flex flex-col gap-3 sm:gap-4">
-            <select
-              value={selectedClassId}
-              onChange={(e) => setSelectedClassId(e.target.value)}
-              className="flex-1 bg-well border border-line rounded-xl px-4 py-3"
-            >
-              <option value="" className="bg-surface text-fg">-- Select Class --</option>
-              {classOptions.map((opt) => (
-                <option key={opt.value} value={opt.value} className="bg-surface text-fg" >
-                  {opt.label}
-                </option>
-              ))}
-            </select>
-
-            <select
-              value={selectedTeacherId}
-              onChange={(e) => setSelectedTeacherId(e.target.value)}
-              className="flex-1 border border-line rounded-xl px-4 py-3  bg-well"
-            >
-              <option value="" className="bg-surface text-fg">-- Select Teacher --</option>
-              {teacherOptions.map((opt) => (
-                <option key={opt.value} value={opt.value} className="bg-surface text-fg">
-                  {opt.label}
-                </option>
-              ))}
-            </select>
-
-            <button
-              onClick={handleAssign}
-              disabled={!selectedClassId || !selectedTeacherId || assigning}
-              className="w-full sm:w-auto px-6 py-3 rounded-lg sm:rounded-xl font-semibold flex items-center justify-center gap-2 bg-primary text-on-primary hover:bg-primary-hover disabled:opacity-40 text-sm sm:text-base"
-            >
-              <UserPlus size={18} />
-              {assigning
-                ? editingClassId
-                  ? "Updating..."
-                  : "Assigning..."
-                : editingClassId
-                ? "Update"
-                : "Assign"}
-            </button>
-          </div>
-        )}
-
-        {editingClassId && (
-          <button
-            onClick={cancelEdit}
-            className="mt-3 text-xs underline text-fg-muted"
+          <form
+            className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end"
+            onSubmit={(e) => {
+              e.preventDefault();
+              handleAssign();
+            }}
           >
-            Cancel edit
-          </button>
+            <label className="block">
+              <span className={fieldLabelClass}>Class</span>
+              <select value={selectedClassId} onChange={(e) => setSelectedClassId(e.target.value)} className={fieldClass}>
+                <option value="">Select class</option>
+                {classOptions.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="block">
+              <span className={fieldLabelClass}>Teacher</span>
+              <select value={selectedTeacherId} onChange={(e) => setSelectedTeacherId(e.target.value)} className={fieldClass}>
+                <option value="">Select teacher</option>
+                {teacherOptions.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <div className="flex gap-2">
+              {editingClassId ? (
+                <button type="button" onClick={cancelEdit} className={`${btnClass("ghost")} h-11`}>
+                  Cancel
+                </button>
+              ) : null}
+              <button
+                type="submit"
+                disabled={!selectedClassId || !selectedTeacherId || assigning}
+                className={`${btnClass("primary")} h-11 flex-1 sm:flex-none`}
+              >
+                <UserPlus size={16} />
+                {assigning ? (editingClassId ? "Updating…" : "Assigning…") : editingClassId ? "Update" : "Assign"}
+              </button>
+            </div>
+          </form>
         )}
       </div>
 
-      <AppointTeacherTable
-        appointments={appointments}
-        removingId={removingId}
-        onEdit={handleEdit}
-        onRemove={handleRemove}
-      />
-
-      <AppointTeacherMobileList
-        appointments={appointments}
-        removingId={removingId}
-        onEdit={handleEdit}
-        onRemove={handleRemove}
-      />
-    </div>
+      {appointments.length === 0 && !loading ? (
+        <EmptyState icon={GraduationCap} title="No class teachers assigned" description="Pick a class and a teacher above." />
+      ) : (
+        <>
+          <AppointTeacherTable appointments={appointments} removingId={removingId} onEdit={handleEdit} onRemove={handleRemove} />
+          <AppointTeacherMobileList appointments={appointments} removingId={removingId} onEdit={handleEdit} onRemove={handleRemove} />
+        </>
+      )}
+    </Panel>
   );
 }

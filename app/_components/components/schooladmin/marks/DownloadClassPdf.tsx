@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Download, Loader2 } from "lucide-react";
+import { Download, Loader2, Printer } from "lucide-react";
+import { Alert, Panel, btnClass, fieldClass, fieldLabelClass } from "../../common/ui";
 import { normalizeExamTypes } from "@/lib/exams/examTypes";
 import { downloadClassReportCardsTwoUpPdf } from "@/lib/exams/classReportCardsTwoUpPdf";
 import { fetchClassListLite, fetchClassStudents } from "@/lib/api/classList";
@@ -211,24 +212,17 @@ export default function DownloadClassPdf() {
   };
 
   return (
-    <div className="rounded-2xl border border-line bg-elev-1 p-4 sm:p-5 space-y-4">
-      <div>
-        <h3 className="text-sm font-bold text-fg">Download Class PDF</h3>
-        <p className="text-xs text-fg-subtle mt-0.5">
-          Two students per A4 page. Filter by exam type and subject.
-        </p>
-      </div>
-
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+    <Panel title="Print a whole class" description="Report cards for every student, two per A4 page" icon={Printer}>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-[repeat(3,minmax(0,1fr))_auto] sm:items-end">
         <div>
-          <label className="block text-[10px] uppercase tracking-wide text-fg-subtle mb-1">
+          <label className={fieldLabelClass}>
             Class
           </label>
           <select
             value={classId}
             disabled={classesLoading || downloading}
             onChange={(e) => setClassId(e.target.value)}
-            className="w-full px-3 py-2.5 rounded-xl bg-well border border-line text-fg text-sm outline-none focus:border-primary/50"
+            className={fieldClass}
           >
             {classes.length === 0 ? (
               <option value="">No classes</option>
@@ -242,14 +236,14 @@ export default function DownloadClassPdf() {
           </select>
         </div>
         <div>
-          <label className="block text-[10px] uppercase tracking-wide text-fg-subtle mb-1">
+          <label className={fieldLabelClass}>
             Exam type
           </label>
           <select
             value={examType}
             disabled={downloading}
             onChange={(e) => setExamType(e.target.value)}
-            className="w-full px-3 py-2.5 rounded-xl bg-well border border-line text-fg text-sm outline-none focus:border-primary/50"
+            className={fieldClass}
           >
             {examTypeOptions.map((t) => (
               <option key={t} value={t}>
@@ -259,16 +253,16 @@ export default function DownloadClassPdf() {
           </select>
         </div>
         <div>
-          <label className="block text-[10px] uppercase tracking-wide text-fg-subtle mb-1">
+          <label className={fieldLabelClass}>
             Subject
           </label>
           <select
             value={subject}
             disabled={downloading}
             onChange={(e) => setSubject(e.target.value)}
-            className="w-full px-3 py-2.5 rounded-xl bg-well border border-line text-fg text-sm outline-none focus:border-primary/50"
+            className={fieldClass}
           >
-            <option value="ALL">ALL</option>
+            <option value="ALL">All subjects</option>
             {subjectOptions.map((s) => (
               <option key={s} value={s}>
                 {s}
@@ -276,24 +270,23 @@ export default function DownloadClassPdf() {
             ))}
           </select>
         </div>
+        <button
+          type="button"
+          disabled={downloading || !classId}
+          onClick={handleDownload}
+          className={`${btnClass("primary")} h-11`}
+        >
+          {downloading ? <Loader2 size={16} className="animate-spin" /> : <Download size={16} />}
+          {downloading ? "Generating…" : "Download PDF"}
+        </button>
       </div>
 
-      {error && <p className="text-xs text-red-700 dark:text-red-400 font-medium">{error}</p>}
-      {progress && <p className="text-xs text-fg-subtle">{progress}</p>}
-
-      <button
-        type="button"
-        disabled={downloading || !classId}
-        onClick={handleDownload}
-        className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-primary text-on-primary text-sm font-bold disabled:opacity-60"
-      >
-        {downloading ? (
-          <Loader2 size={16} className="animate-spin" />
-        ) : (
-          <Download size={16} />
-        )}
-        {downloading ? "Generating..." : "Download Class"}
-      </button>
-    </div>
+      {error ? (
+        <div className="mt-3">
+          <Alert tone="error">{error}</Alert>
+        </div>
+      ) : null}
+      {progress ? <p className="mt-3 text-xs text-fg-subtle">{progress}</p> : null}
+    </Panel>
   );
 }

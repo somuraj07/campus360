@@ -1,5 +1,9 @@
+"use client";
+
 import { Award, CheckCircle, Download, Loader2, UserPlus } from "lucide-react";
 import PayButton from "../../../../common/PayButton";
+import { InitialsAvatar } from "../../../../common/ui";
+import { useParentT } from "@/app/_components/i18n/parent/ParentI18n";
 
 type EnrolledStudent = {
   id: string;
@@ -49,24 +53,19 @@ export function EventDetailsSidebar({
   enrollLoading: boolean;
   onEnroll: () => void;
 }) {
+  const { t, locale } = useParentT();
   return (
     <div className="space-y-4">
       <div className="rounded-2xl border border-line bg-elev-1 px-4 py-3 sm:px-5 sm:py-4">
-        <div className="text-xs uppercase tracking-wide text-fg-subtle">
-          Instructor
-        </div>
+        <div className="text-xs font-medium text-fg-subtle">{t("ws.instructor")}</div>
       <div className="mt-3 flex items-center gap-3">
-          <img
-            src={instructorImage}
-            alt={teacherName || "Instructor"}
-            className="h-12 w-12 rounded-full border border-line object-cover"
-          />
+          <InitialsAvatar name={teacherName || t("ws.instructor")} src={instructorImage} size="lg" />
           <div>
             <div className="text-sm font-semibold text-fg">
-              {teacherName || "Not assigned"}
+              {teacherName || t("ws.noTeacher")}
             </div>
             <div className="text-xs text-primary">
-              {teacherEmail || "Instructor"}
+              {teacherEmail || t("ws.instructor")}
             </div>
           </div>
         </div>
@@ -110,18 +109,16 @@ export function EventDetailsSidebar({
       )}
 
       <div className="rounded-2xl border border-line bg-elev-1 px-4 py-3 sm:px-5 sm:py-4">
-        <div className="text-xs uppercase tracking-wide text-fg-subtle">
-          Event Stats
-        </div>
+        <div className="text-xs font-medium text-fg-subtle">{t("ws.stats")}</div>
         <div className="mt-3 space-y-3 text-sm text-fg-muted">
           <div className="flex items-center justify-between">
-            <span>Total Seats</span>
+            <span>{t("ws.totalSeats")}</span>
             <span className="text-fg">
-              {maxSeats != null ? maxSeats : "Unlimited"}
+              {maxSeats != null ? maxSeats : t("ws.unlimited")}
             </span>
           </div>
           <div className="flex items-center justify-between">
-            <span>Enrolled</span>
+            <span>{t("ws.enrolled")}</span>
             <span className="text-primary">{enrolledCount}</span>
           </div>
           {maxSeats != null && maxSeats > 0 && (
@@ -135,9 +132,9 @@ export function EventDetailsSidebar({
             </div>
           )}
           <div className="flex items-center justify-between pt-1">
-            <span>Fee</span>
+            <span>{t("fee.fee")}</span>
             <span className="text-fg">
-              {eventAmount > 0 ? `₹${eventAmount.toLocaleString("en-IN", { minimumFractionDigits: 2 })}` : "Free"}
+              {eventAmount > 0 ? `₹${eventAmount.toLocaleString(locale, { minimumFractionDigits: 2 })}` : t("ws.free")}
             </span>
           </div>
         </div>
@@ -147,7 +144,7 @@ export function EventDetailsSidebar({
         <div className="rounded-2xl border border-primary/20 bg-primary/5 px-4 py-3 sm:px-5 sm:py-4">
           <div className="flex items-center gap-2 text-primary font-semibold mb-2">
             <Award size={18} />
-            Your Certificate
+            {t("ws.yourCert")}
           </div>
           <p className="text-sm text-fg-muted mb-3">{workshopCertificate.title}</p>
           {workshopCertificate.certificateUrl ? (
@@ -158,10 +155,10 @@ export function EventDetailsSidebar({
               className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-on-primary hover:bg-primary-hover transition"
             >
               <Download size={16} />
-              Download Certificate
+              {t("cert.download")}
             </a>
           ) : (
-            <span className="text-sm text-fg-subtle">Certificate is being prepared</span>
+            <span className="text-sm text-fg-subtle">{t("ws.certPreparing")}</span>
           )}
         </div>
       )}
@@ -176,7 +173,7 @@ export function EventDetailsSidebar({
           {isRegistered ? (
             needsPayment ? (
               <div className="space-y-3">
-                <p className="text-sm text-fg-muted">Complete payment to confirm enrollment</p>
+                <p className="text-sm text-fg-muted">{t("ws.payToConfirm")}</p>
                 <PayButton
                   amount={eventAmount}
                   returnPath="/parent?tab=workshops"
@@ -187,11 +184,11 @@ export function EventDetailsSidebar({
             ) : (
               <div className="flex items-center gap-2 text-primary">
                 <CheckCircle size={18} />
-                <span className="text-sm font-medium">You are enrolled</span>
+                <span className="text-sm font-medium">{t("ws.youreIn")}</span>
               </div>
             )
           ) : isFull ? (
-            <div className="text-sm text-fg-muted">Workshop is full</div>
+            <div className="text-sm text-fg-muted">{t("ws.full")}</div>
           ) : (
             <button
               type="button"
@@ -202,12 +199,12 @@ export function EventDetailsSidebar({
               {enrollLoading ? (
                 <>
                   <Loader2 size={18} className="animate-spin" />
-                  Enrolling...
+                  {t("ws.enrolling")}
                 </>
               ) : (
                 <>
                   <UserPlus size={18} />
-                  Enroll in Workshop
+                  {t("ws.enroll")}
                 </>
               )}
             </button>

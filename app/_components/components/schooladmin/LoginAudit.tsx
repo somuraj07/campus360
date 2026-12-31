@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { ChevronLeft, ChevronRight, GraduationCap, Search, ShieldCheck, Users } from "lucide-react";
+import { ChevronLeft, ChevronRight, GraduationCap, Info, Search, ShieldCheck, Users } from "lucide-react";
 import type { LoginAuditCategory, LoginAuditPage } from "@/lib/school/loginAudit";
 import LoginAuditEarlier from "./LoginAuditEarlier";
-import { SaPage, SaPageHeader, Segmented, Panel, Alert, EmptyState, LoadingBlock, btnClass } from "../common/ui";
+import { SaPage, SaPageHeader, Segmented, Panel, Alert, EmptyState, LoadingBlock, Badge, btnClass } from "../common/ui";
 
 const CATEGORY_LABEL: Record<LoginAuditCategory, string> = {
   TEACHER: "Teacher",
@@ -12,10 +12,10 @@ const CATEGORY_LABEL: Record<LoginAuditCategory, string> = {
   STAFF: "Admin / Chairman",
 };
 
-const CATEGORY_BADGE: Record<LoginAuditCategory, string> = {
-  TEACHER: "bg-sky-400/15 text-sky-700 dark:text-sky-300",
-  PARENT_STUDENT: "bg-primary/15 text-primary",
-  STAFF: "bg-amber-400/15 text-amber-700 dark:text-amber-300",
+const CATEGORY_TONE: Record<LoginAuditCategory, "sky" | "navy" | "gold"> = {
+  TEACHER: "sky",
+  PARENT_STUDENT: "navy",
+  STAFF: "gold",
 };
 
 const PAGE_SIZE = 50;
@@ -75,8 +75,27 @@ export default function LoginAuditTab() {
         eyebrow="Security"
         title="Login Audit"
         description="Who signed in to your school's portals, and when."
-        actions={<Segmented value={view} onChange={setView} options={VIEWS.map(({ key, label }) => ({ value: key, label }))} />}
       />
+      <nav
+        role="tablist"
+        aria-label="Login audit sections"
+        className="sticky top-0 z-20 -mx-1 flex gap-1 overflow-x-auto border-b border-line bg-canvas/95 px-1 backdrop-blur supports-[backdrop-filter]:bg-canvas/80"
+      >
+        {VIEWS.map(({ key, label }) => (
+          <button
+            key={key}
+            type="button"
+            role="tab"
+            aria-selected={view === key}
+            onClick={() => setView(key)}
+            className={`-mb-px shrink-0 border-b-2 px-3 py-3 text-sm font-medium transition-colors ${
+              view === key ? "border-primary text-fg" : "border-transparent text-fg-subtle hover:border-line-strong hover:text-fg"
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </nav>
       {view === "RECENT" ? <RecentSignIns /> : <LoginAuditEarlier />}
     </SaPage>
   );
@@ -160,9 +179,9 @@ function RecentSignIns() {
 
   const cards = useMemo(
     () => [
-      { key: "TEACHER" as const, label: "Teachers", icon: GraduationCap, tone: "text-sky-700 dark:text-sky-300 bg-sky-400/15" },
-      { key: "PARENT_STUDENT" as const, label: "Parents / Students", icon: Users, tone: "text-primary bg-primary/15" },
-      { key: "STAFF" as const, label: "Admin / Chairman", icon: ShieldCheck, tone: "text-amber-700 dark:text-amber-300 bg-amber-400/15" },
+      { key: "TEACHER" as const, label: "Teachers", icon: GraduationCap, tone: "text-sky-700 dark:text-sky-300 bg-sky-500/10" },
+      { key: "PARENT_STUDENT" as const, label: "Parents / students", icon: Users, tone: "text-primary bg-primary/10" },
+      { key: "STAFF" as const, label: "Admin / chairman", icon: ShieldCheck, tone: "text-accent-fg bg-accent/15" },
     ],
     []
   );
@@ -202,60 +221,60 @@ function RecentSignIns() {
         })}
       </div>
 
-      <div className="rounded-2xl border border-line bg-elev-1 p-5">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-          <label className="block lg:col-span-2">
-            <span className="text-[13px] font-medium text-fg">Search</span>
-            <div className="relative mt-1">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-fg-subtle pointer-events-none" />
-              <input
-                type="search"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Name, email or admission no."
-                className={`${inputClass} pl-9`}
-              />
-            </div>
-          </label>
-          <label className="block">
-            <span className="text-[13px] font-medium text-fg">Who</span>
+      <div className="space-y-3 rounded-2xl border border-line bg-elev-1 p-4">
+        <div className="flex flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-center">
+          <div className="relative lg:w-64">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-fg-subtle" />
+            <input
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Name, email or admission no."
+              aria-label="Search sign-ins"
+              className={`${inputClass} pl-9`}
+            />
+          </div>
+          <Segmented<QuickRange | "CUSTOM">
+            value={activeRange ?? "CUSTOM"}
+            onChange={(v) => v !== "CUSTOM" && applyQuickRange(v)}
+            options={[
+              ...QUICK_RANGES.map(({ key, label }) => ({ value: key, label })),
+              ...(activeRange ? [] : [{ value: "CUSTOM" as const, label: "Custom" }]),
+            ]}
+          />
+          <div className="flex items-center gap-2">
+            <input
+              type="date"
+              value={from}
+              max={to}
+              onChange={(e) => e.target.value && setFrom(e.target.value)}
+              aria-label="From date"
+              className={`${inputClass} w-auto`}
+            />
+            <span className="text-xs text-fg-subtle">to</span>
+            <input
+              type="date"
+              value={to}
+              min={from}
+              onChange={(e) => e.target.value && setTo(e.target.value)}
+              aria-label="To date"
+              className={`${inputClass} w-auto`}
+            />
+          </div>
+          <div className="flex gap-2 lg:ml-auto">
             <select
               value={category}
               onChange={(e) => setCategory(e.target.value as typeof category)}
-              className={`${inputClass} mt-1`}
+              aria-label="Who"
+              className={`${inputClass} w-auto`}
             >
               <option value="ALL">Everyone</option>
               <option value="TEACHER">Teachers</option>
-              <option value="PARENT_STUDENT">Parents / Students</option>
-              <option value="STAFF">Admin / Chairman</option>
+              <option value="PARENT_STUDENT">Parents / students</option>
+              <option value="STAFF">Admin / chairman</option>
             </select>
-          </label>
-          <label className="block">
-            <span className="text-[13px] font-medium text-fg">From</span>
-            <input type="date" value={from} max={to} onChange={(e) => e.target.value && setFrom(e.target.value)} className={`${inputClass} mt-1`} />
-          </label>
-          <label className="block">
-            <span className="text-[13px] font-medium text-fg">To</span>
-            <input type="date" value={to} min={from} onChange={(e) => e.target.value && setTo(e.target.value)} className={`${inputClass} mt-1`} />
-          </label>
-          <div className="sm:col-span-2 lg:col-span-3 flex flex-wrap items-end gap-2">
-            {QUICK_RANGES.map(({ key, label }) => (
-              <button
-                key={key}
-                type="button"
-                onClick={() => applyQuickRange(key)}
-                disabled={key === "ALL" && !data}
-                aria-pressed={activeRange === key}
-                className={btnClass(activeRange === key ? "primary" : "secondary", "sm")}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-          {showClassFilter && (
-            <label className="block sm:col-span-2 lg:col-span-2">
-              <span className="text-[13px] font-medium text-fg">Class (parents / students)</span>
-              <select value={classId} onChange={(e) => setClassId(e.target.value)} className={`${inputClass} mt-1`}>
+            {showClassFilter && (
+              <select value={classId} onChange={(e) => setClassId(e.target.value)} aria-label="Class" className={`${inputClass} w-auto`}>
                 <option value="">All classes</option>
                 {data?.classes.map((c) => (
                   <option key={c.id} value={c.id}>
@@ -263,20 +282,20 @@ function RecentSignIns() {
                   </option>
                 ))}
               </select>
-            </label>
-          )}
+            )}
+          </div>
         </div>
-        <p className="text-xs text-fg-subtle mt-3">
-          Parents and students use the same login, so their sign-ins are listed together under the student.
-          The counts above cover the selected dates.
+        <p className="flex items-start gap-1.5 text-xs text-fg-subtle">
+          <Info size={13} className="mt-0.5 shrink-0" aria-hidden />
+          <span>
+            Parents and students share one login, so their sign-ins appear under the student.
+            {data
+              ? recordingSince
+                ? ` Recording started ${dayFormat.format(new Date(recordingSince))} — older parent logins are under Earlier parent logins.`
+                : " Recording has just started — older parent logins are under Earlier parent logins."
+              : ""}
+          </span>
         </p>
-        {data && (
-          <p className="text-xs text-fg-subtle mt-1">
-            {recordingSince
-              ? `Sign-ins are recorded from ${dayFormat.format(new Date(recordingSince))}; parent logins from before then are under Earlier parent logins.`
-              : "Sign-in recording has just started, so nothing has been recorded yet; parent logins from before then are under Earlier parent logins."}
-          </p>
-        )}
       </div>
 
       <Panel
@@ -313,11 +332,7 @@ function RecentSignIns() {
                       {e.fatherName && <p className="text-xs text-fg-subtle mt-0.5">Father: {e.fatherName}</p>}
                     </td>
                     <td className="px-5 py-3">
-                      {e.category && (
-                        <span className={`whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium ${CATEGORY_BADGE[e.category]}`}>
-                          {e.role === "CHAIRMAN" ? "Chairman" : CATEGORY_LABEL[e.category]}
-                        </span>
-                      )}
+                      {e.category && <Badge tone={CATEGORY_TONE[e.category]}>{e.role === "CHAIRMAN" ? "Chairman" : CATEGORY_LABEL[e.category]}</Badge>}
                     </td>
                     <td className="px-5 py-3 text-fg-muted">
                       {e.admissionNumber ? `${e.className ?? "No class"} • ${e.admissionNumber}` : e.email ?? "–"}
@@ -336,11 +351,7 @@ function RecentSignIns() {
                 <li key={e.id} className="p-4 space-y-1">
                   <div className="flex items-start justify-between gap-3">
                     <p className="font-semibold text-fg text-sm min-w-0 break-words">{e.name}</p>
-                    {e.category && (
-                      <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-medium ${CATEGORY_BADGE[e.category]}`}>
-                        {e.role === "CHAIRMAN" ? "Chairman" : CATEGORY_LABEL[e.category]}
-                      </span>
-                    )}
+                    {e.category && <Badge tone={CATEGORY_TONE[e.category]}>{e.role === "CHAIRMAN" ? "Chairman" : CATEGORY_LABEL[e.category]}</Badge>}
                   </div>
                   <p className="text-xs text-fg-muted break-words">
                     {e.admissionNumber ? `${e.className ?? "No class"} • ${e.admissionNumber}` : e.email ?? "–"}

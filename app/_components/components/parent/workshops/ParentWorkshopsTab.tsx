@@ -3,16 +3,16 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { CalendarDays, CheckCircle, List, Users } from "lucide-react";
-import { KpiCard, KpiGrid, SearchBox } from "../../common/ui";
-import PageHeader from "../../common/PageHeader";
+import { Award, CalendarDays, CheckCircle, List } from "lucide-react";
+import { Alert, EmptyState, SearchBox, Segmented, TablePager } from "../../common/ui";
+import { Stat, StatSheet, Sheet, DiaryPage, DiaryHeader } from "../kit/diary";
+import { useParentT } from "@/app/_components/i18n/parent/ParentI18n";
 import EventCard from "../../schooladmin/workshops/EventCard";
 import EventDetailsModal from "../../schooladmin/workshops/EventDetailsModal";
 import ParentTimellyLoader from "../ParentTimellyLoader";
 import { useSession } from "next-auth/react";
 import { fetchParentEventsList, peekParentPortalAny } from "@/lib/parent/loadParentPortal";
 import { fetchEventDetails } from "@/lib/api/eventDetails";
-import { verifyHyperpgPayment } from "@/lib/api/payment";
 import { getErrorMessage, getErrorName } from "@/lib/errors/errorInfo";
 
 /* ================= TYPES ================= */
@@ -32,16 +32,21 @@ interface EventItem {
   _count?: { registrations: number };
 }
 
-/* ================= STAT TILE ================= */
+function isPast(e: { eventDate?: string | null }) {
+  if (!e.eventDate) return false;
+  const t = new Date(e.eventDate).getTime();
+  return !Number.isNaN(t) && t < Date.now();
+}
 
 
 /* ================= MAIN ================= */
 
 export default function ParentWorkshopsTab() {
   const { data: session } = useSession();
+  const { t } = useParentT();
   const studentId = session?.user?.studentId ?? null;
-  const PAGE_SIZE = 3;
-  const verifiedRef = useRef(false);
+  const PAGE_SIZE = 6;
+  const [when, setWhen] = useState<"upcoming" | "past" | "all">("upcoming");
   const [events, setEvents] = useState<EventItem[]>(() => {
     const peeked = peekParentPortalAny<{ events: EventItem[] }>("events", "all");
     return peeked?.events ?? [];
@@ -72,7 +77,8 @@ export default function ParentWorkshopsTab() {
       const data = await fetchParentEventsList(studentId);
       setEvents(Array.isArray(data?.events) ? (data.events as EventItem[]) : []);
     } catch (err: unknown) {
-      setEventsError(err instanceof Error ? err.message : "Failed to load workshops");
+      console.error("Failed to load workshops:", err);
+      setEventsError("failed");
     } finally {
       setLoadingEvents(false);
     }
@@ -81,28 +87,6 @@ export default function ParentWorkshopsTab() {
 
   useEffect(() => {
     fetchEvents();
-  }, [fetchEvents]);
-
-  // Handle HyperPG return: verify workshop payment from cookie
-  useEffect(() => {
-    if (verifiedRef.current || typeof document === "undefined") return;
-    const match = document.cookie.match(/hyperpg_pending=([^;]+)/);
-    if (match) {
-      try {
-        const [orderId, amountStr] = decodeURIComponent(match[1]).split("|");
-        const amount = parseFloat(amountStr);
-        if (orderId && !Number.isNaN(amount) && amount > 0) {
-          verifiedRef.current = true;
-          document.cookie = "hyperpg_pending=; path=/; max-age=0";
-          verifyHyperpgPayment({ gateway: "HYPERPG", order_id: orderId, amount })
-            .then(({ ok, data: d }) => {
-              if (!ok) alert(d?.message || "Payment verification failed");
-              else fetchEvents();
-            })
-            .catch(console.error);
-        }
-      } catch {}
-    }
   }, [fetchEvents]);
 
   /* ================= FETCH DETAILS ================= */
@@ -139,14 +123,18 @@ export default function ParentWorkshopsTab() {
 
   const filteredEvents = useMemo(() => {
     const term = query.trim().toLowerCase();
-    if (!term) return events;
-
-    return events.filter((event) =>
-      [event.title, event.description, event.teacher?.name, event.location, event.mode]
+    const list = events.filter((event) => {
+      if (when === "upcoming" && isPast(event)) return false;
+      if (when === "past" && !isPast(event)) return false;
+      if (!term) return true;
+      return [event.title, event.description, event.teacher?.name, event.location, event.mode]
         .filter(Boolean)
-        .some((v) => String(v).toLowerCase().includes(term))
-    );
-  }, [events, query]);
+        .some((v) => String(v).toLowerCase().includes(term));
+    });
+    // Upcoming: soonest first. Past/all: most recent first.
+    const ts = (e: EventItem) => (e.eventDate ? new Date(e.eventDate).getTime() || 0 : 0);
+    return list.sort((a, b) => (when === "upcoming" ? ts(a) - ts(b) : ts(b) - ts(a)));
+  }, [events, query, when]);
 
   const totalPages = Math.max(1, Math.ceil(filteredEvents.length / PAGE_SIZE));
   const paginatedEvents = useMemo(() => {
@@ -156,7 +144,7 @@ export default function ParentWorkshopsTab() {
 
   useEffect(() => {
     setPage(1);
-  }, [query, events.length]);
+  }, [query, events.length, when]);
 
   useEffect(() => {
     if (page > totalPages) {
@@ -167,162 +155,113 @@ export default function ParentWorkshopsTab() {
   /* ================= STATS ================= */
 
   const stats = useMemo(() => {
-    const now = Date.now();
-
-    const upcoming = events.filter((e) => {
-      if (!e.eventDate) return false;
-      const t = new Date(e.eventDate).getTime();
-      return !Number.isNaN(t) && t >= now;
-    }).length;
-
-    const completed = events.filter((e) => {
-      if (!e.eventDate) return false;
-      const t = new Date(e.eventDate).getTime();
-      return !Number.isNaN(t) && t < now;
-    }).length;
-
-    const participants = events.reduce(
-      (sum, e) => sum + (e._count?.registrations ?? 0),
-      0
-    );
-
-    return { total: events.length, upcoming, completed, participants };
+    const completed = events.filter(isPast).length;
+    return {
+      total: events.length,
+      completed,
+      upcoming: events.length - completed,
+      withCert: events.filter((e) => e.hasCertificate).length,
+    };
   }, [events]);
 
   /* ================= UI ================= */
 
   return (
-    <div className="w-full overflow-x-hidden">
-      {/* ✅ LEFT-ALIGNED DASHBOARD CONTAINER */}
-      <div
-        className="
-          w-full max-w-none
-         space-y-6 text-fg
-        "
-      >
-        {/* HEADER */}
-        <PageHeader
-          eyebrow="Your child"
-          title="Workshops & Events"
-          subtitle="Workshops and events your child can join"
-          rightSlot={
-            <SearchBox value={query} onChange={setQuery} placeholder="Search events..." className="w-full md:w-72" />
-          }
+    <DiaryPage>
+      <DiaryHeader eyebrow={t("common.yourChild")} title={t("nav.workshops")} description={t("ws.desc")} />
+
+      <StatSheet phoneCols={2}>
+        <Stat label={t("ws.upcoming")} value={stats.upcoming} icon={CalendarDays} tone="sky" />
+        <Stat label={t("ws.completed")} value={stats.completed} icon={CheckCircle} tone="green" />
+        <Stat label={t("ws.withCert")} value={stats.withCert} icon={Award} tone="gold" />
+        <Stat label={t("ws.total")} value={stats.total} icon={List} tone="navy" />
+      </StatSheet>
+
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <Segmented
+          value={when}
+          onChange={setWhen}
+          options={[
+            { value: "upcoming", label: t("ws.upcoming") },
+            { value: "past", label: t("ws.completed") },
+            { value: "all", label: t("common.all") },
+          ]}
         />
-
-        {/* STATS GRID */}
-        <KpiGrid>
-          <KpiCard label="Total Events" value={stats.total} icon={List} hint="Workshops and events" />
-          <KpiCard label="Upcoming" value={stats.upcoming} icon={CalendarDays} tone="sky" hint="Scheduled ahead" />
-          <KpiCard label="Participants" value={stats.participants} icon={Users} tone="gold" hint="Total registrations" />
-          <KpiCard label="Completed" value={stats.completed} icon={CheckCircle} tone="green" hint="Already held" />
-        </KpiGrid>
-
-        {/* STATES */}
-        {loadingEvents && (
-          <ParentTimellyLoader preset="workshops" compact className="w-full" />
-        )}
-
-        {eventsError && (
-          <div className="rounded-2xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-700 dark:text-red-300">
-            {eventsError}
-          </div>
-        )}
-
-        {!loadingEvents && !eventsError && filteredEvents.length === 0 && (
-          <div className="rounded-2xl border border-line bg-elev-1 px-4 py-6 text-sm text-fg-subtle">
-            No workshops found.
-          </div>
-        )}
-
-        {/* EVENTS GRID (AUTO RESPONSIVE) */}
-        <div className="grid gap-5 grid-cols-[repeat(auto-fit,minmax(280px,1fr))]">
-          {paginatedEvents.map((event) => {
-            const dateValue = event.eventDate
-              ? new Date(event.eventDate)
-              : null;
-
-            const status =
-              dateValue &&
-              !Number.isNaN(dateValue.getTime()) &&
-              dateValue.getTime() < Date.now()
-                ? "completed"
-                : "upcoming";
-
-            return (
-              <EventCard
-                key={event.id}
-                title={event.title}
-                description={event.description}
-                eventDate={event.eventDate}
-                location={event.location}
-                mode={event.mode}
-                registrations={event._count?.registrations ?? 0}
-                maxSeats={event.maxSeats}
-                hasCertificate={event.hasCertificate}
-                teacherName={event.teacher?.name ?? ""}
-                status={status}
-                photo={event.photo}
-                additionalInfo={event.additionalInfo}
-                showActions={false}
-                onViewDetails={() => {
-                  setSelectedEventId(event.id);
-                  setDetailsOpen(true);
-                }}
-              />
-            );
-          })}
-        </div>
-
-        {!loadingEvents && !eventsError && filteredEvents.length > 0 && totalPages > 1 && (
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between rounded-2xl border border-line bg-elev-1 px-4 py-3">
-            <span className="text-xs text-fg-muted">
-              Page {page} of {totalPages}
-            </span>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-                disabled={page <= 1}
-                className="rounded-full px-4 py-2 text-xs font-semibold border border-line bg-elev-1 text-fg-muted hover:bg-elev-3 transition disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                Previous
-              </button>
-              <button
-                type="button"
-                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                disabled={page >= totalPages}
-                className="rounded-full px-4 py-2 text-xs font-semibold border border-line bg-elev-1 text-fg-muted hover:bg-elev-3 transition disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                Next
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* MODAL */}
-        <EventDetailsModal
-          open={detailsOpen}
-          onClose={() => {
-            setDetailsOpen(false);
-            setSelectedEventId(null);
-            setEventDetails(null);
-            setDetailsError(null);
-          }}
-          loading={detailsLoading}
-          error={detailsError}
-          event={eventDetails}
-          showEnrollAction
-          onEnrollSuccess={() => {
-            fetchEvents();
-            if (selectedEventId) {
-              fetchEventDetails(selectedEventId)
-                .then(({ data: d }) => d?.event && setEventDetails(d.event as EventItem))
-                .catch(() => {});
-            }
-          }}
-        />
+        <SearchBox value={query} onChange={setQuery} placeholder={t("ws.search")} className="sm:w-72" />
       </div>
-    </div>
+
+      {loadingEvents && <ParentTimellyLoader preset="workshops" compact className="w-full" />}
+      {eventsError && <Alert tone="error">{t("common.loadFailed")}</Alert>}
+
+      {!loadingEvents && !eventsError && filteredEvents.length === 0 && (
+        <Sheet>
+          <EmptyState
+            icon={CalendarDays}
+            title={events.length === 0 ? t("ws.emptyTitle") : t("ws.noMatch")}
+            description={events.length === 0 ? t("ws.emptyDesc") : undefined}
+          />
+        </Sheet>
+      )}
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5 xl:grid-cols-3">
+        {paginatedEvents.map((event) => (
+          <EventCard
+            key={event.id}
+            title={event.title}
+            description={event.description}
+            eventDate={event.eventDate}
+            location={event.location}
+            mode={event.mode}
+            registrations={event._count?.registrations ?? 0}
+            maxSeats={event.maxSeats}
+            hasCertificate={event.hasCertificate}
+            teacherName={event.teacher?.name ?? ""}
+            status={isPast(event) ? "completed" : "upcoming"}
+            photo={event.photo}
+            additionalInfo={event.additionalInfo}
+            showActions={false}
+            onViewDetails={() => {
+              setSelectedEventId(event.id);
+              setDetailsOpen(true);
+            }}
+          />
+        ))}
+      </div>
+
+      {!loadingEvents && !eventsError && filteredEvents.length > PAGE_SIZE && (
+        <div className="overflow-hidden rounded-2xl border border-line bg-elev-1">
+          <TablePager
+            page={page}
+            totalPages={totalPages}
+            total={filteredEvents.length}
+            pageSize={PAGE_SIZE}
+            onChange={setPage}
+            labels={{ previous: t("common.previous"), next: t("common.next"), range: (from, to, total) => t("common.showing", { from, to, total }) }}
+          />
+        </div>
+      )}
+
+      <EventDetailsModal
+        open={detailsOpen}
+        onClose={() => {
+          setDetailsOpen(false);
+          setSelectedEventId(null);
+          setEventDetails(null);
+          setDetailsError(null);
+        }}
+        loading={detailsLoading}
+        error={detailsError}
+        event={eventDetails}
+        showEnrollAction
+        onEnrollSuccess={() => {
+          fetchEvents();
+          if (selectedEventId) {
+            fetchEventDetails(selectedEventId)
+              .then(({ data: d }) => d?.event && setEventDetails(d.event as EventItem))
+              .catch(() => {});
+          }
+        }}
+      />
+    </DiaryPage>
   );
 }

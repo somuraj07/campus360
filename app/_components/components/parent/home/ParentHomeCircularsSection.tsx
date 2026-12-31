@@ -1,160 +1,159 @@
 "use client";
 
-import { Search } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import SearchInput from "../../common/SearchInput";
-import CircularNoticeCard from "../../common/CircularNoticeCard";
+import { Download, FileText, Megaphone } from "lucide-react";
+import { Badge, EmptyState, SearchBox, Segmented, TablePager, type Tone } from "../../common/ui";
+import { CalendarLeaf, Sheet } from "../kit/diary";
 import { ParentCircular } from "./types";
+import { useParentT } from "@/app/_components/i18n/parent/ParentI18n";
 
-const ACCENT_COLORS = ["bg-red-500", "bg-yellow-400", "bg-blue-500", "bg-primary"];
 const IMPORTANCE_FILTERS = ["all", "high", "medium", "low"] as const;
-
 type ImportanceFilter = (typeof IMPORTANCE_FILTERS)[number];
 
-type Props = {
-  circulars: ParentCircular[];
+const IMPORTANCE_TONE: Record<Exclude<ImportanceFilter, "all">, Tone> = {
+  high: "red",
+  medium: "gold",
+  low: "sky",
 };
 
-function normalizeImportance(value?: string | null): ImportanceFilter {
+const PAGE_SIZE = 4;
+
+function normalizeImportance(value?: string | null): Exclude<ImportanceFilter, "all"> {
   const lower = value?.toLowerCase();
   if (lower === "high" || lower === "medium" || lower === "low") return lower;
   return "medium";
 }
 
-export default function ParentHomeCircularsSection({ circulars }: Props) {
+function fileLabel(path: string) {
+  const parts = path.split("/");
+  try {
+    return decodeURIComponent(parts[parts.length - 1] || "Attachment");
+  } catch {
+    return parts[parts.length - 1] || "Attachment";
+  }
+}
+
+export default function ParentHomeCircularsSection({ circulars }: { circulars: ParentCircular[] }) {
+  const { t, locale } = useParentT();
   const [search, setSearch] = useState("");
   const [importance, setImportance] = useState<ImportanceFilter>("all");
   const [page, setPage] = useState(1);
-  const pageSize = 3;
+  const [expanded, setExpanded] = useState<string | null>(null);
 
   const filtered = useMemo(() => {
     const query = search.trim().toLowerCase();
     return circulars.filter((item) => {
-      const itemImportance = normalizeImportance(item.importanceLevel);
-      const matchImportance = importance === "all" ? true : importance === itemImportance;
+      const matchImportance = importance === "all" || importance === normalizeImportance(item.importanceLevel);
       const matchQuery =
-        query.length === 0
-          ? true
-          : item.subject.toLowerCase().includes(query) ||
-            item.referenceNumber.toLowerCase().includes(query) ||
-            item.content.toLowerCase().includes(query);
+        !query ||
+        item.subject.toLowerCase().includes(query) ||
+        item.referenceNumber.toLowerCase().includes(query) ||
+        item.content.toLowerCase().includes(query);
       return matchImportance && matchQuery;
     });
   }, [circulars, importance, search]);
 
-  useEffect(() => {
-    setPage(1);
-  }, [importance, search]);
+  useEffect(() => setPage(1), [importance, search]);
 
-  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
-  const startIndex = (safePage - 1) * pageSize;
-  const endIndex = startIndex + pageSize;
-  const pagedCirculars = filtered.slice(startIndex, endIndex);
+  const paged = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
 
   return (
-    <section className="space-y-4 sm:space-y-5">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-4">
-        <div className="flex items-start gap-2 sm:gap-3">
-          <span className="w-1 sm:w-1.5 h-8 sm:h-12 rounded-full bg-primary mt-1 flex-shrink-0" />
-          <div className="min-w-0">
-            <h3 className="text-base sm:text-xl font-bold text-fg flex items-center gap-2">Circulars & Notices</h3>
-            <p className="text-xs sm:text-sm text-fg-muted mt-0.5 sm:mt-1 hidden sm:block">Create and manage school-wide circulars</p>
-          </div>
-        </div>
-
-        <div className="flex flex-col sm:flex-row gap-3 sm:gap-4 w-full md:w-auto">
-          <div className="w-full lg:max-w-md min-w-0">
-            <SearchInput
-              value={search}
-              onChange={setSearch}
-              icon={Search}
-              showSearchIcon
-              placeholder="Search circulars.."
-              variant="glass"
-              className="text-sm"
-            />
-          </div>
-
-          <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 sm:mx-0 sm:overflow-visible sm:pb-0 no-scrollbar">
-            {IMPORTANCE_FILTERS.map((filter) => {
-              const active = importance === filter;
-              const label =
-                filter === "all"
-                  ? "All Importance"
-                  : `${filter.charAt(0).toUpperCase()}${filter.slice(1)}`;
-              return (
-                <button
-                  key={filter}
-                  type="button"
-                  onClick={() => setImportance(filter)}
-                  className={`h-[38px] sm:h-[42px] px-3 sm:px-4 border rounded-lg sm:rounded-xl text-xs sm:text-sm font-medium whitespace-nowrap flex-shrink-0 ${
-                    active
-                      ? "bg-primary/10 text-primary border-primary/40"
-                      : "bg-elev-1 text-fg-muted border-line hover:bg-elev-3"
-                  }`}
-                >
-                  {label}
-                </button>
-              );
-            })}
-          </div>
+    <Sheet title={t("home.circ.title")} description={t("home.circ.desc")} icon={Megaphone} bodyClassName="">
+      <div className="flex flex-col gap-3 border-b border-line px-4 py-3 sm:flex-row sm:px-6 sm:items-center sm:justify-between">
+        <SearchBox value={search} onChange={setSearch} placeholder={t("home.circ.search")} className="sm:max-w-xs sm:flex-1" />
+        <div className="overflow-x-auto no-scrollbar">
+          <Segmented
+            value={importance}
+            onChange={setImportance}
+            options={IMPORTANCE_FILTERS.map((f) => ({
+              value: f,
+              label: f === "all" ? t("common.all") : t(`importance.${f}`),
+            }))}
+          />
         </div>
       </div>
 
       {filtered.length === 0 ? (
-        <div className="rounded-2xl border border-line bg-elev-1 p-6 text-fg-muted">
-          No circulars found for the selected filters.
-        </div>
+        <EmptyState
+          icon={Megaphone}
+          title={circulars.length === 0 ? t("home.circ.emptyTitle") : t("home.circ.noMatch")}
+          description={circulars.length === 0 ? t("home.circ.emptyDesc") : t("home.circ.noMatchDesc")}
+        />
       ) : (
-        <div className="space-y-4 sm:space-y-6">
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
-            {pagedCirculars.map((c, index) => (
-              <CircularNoticeCard
-                key={c.id}
-                referenceNumber={c.referenceNumber}
-                subject={c.subject}
-                content={c.content}
-                publishStatus={c.publishStatus}
-                date={c.date}
-                issuedBy={c.issuedBy?.name ?? "School Admin"}
-                attachments={c.attachments}
-                accentClassName={ACCENT_COLORS[index % ACCENT_COLORS.length]}
-              />
-            ))}
-          </div>
-
-          {filtered.length > pageSize && (
-            <div className="flex flex-wrap items-center justify-between gap-3 px-2 text-fg-muted">
-              <div className="text-xs">
-                Showing {Math.min(startIndex + 1, filtered.length)}-
-                {Math.min(endIndex, filtered.length)} of {filtered.length}
-              </div>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setPage((p) => Math.max(1, p - 1))}
-                  disabled={safePage === 1}
-                  className="px-3 py-1.5 rounded-lg border border-line bg-elev-1 text-xs font-semibold disabled:opacity-50 disabled:cursor-not-allowed hover:bg-elev-3"
-                >
-                  Prev
-                </button>
-                <div className="text-xs">
-                  Page {safePage} of {totalPages}
+        <ul className="divide-y divide-line-subtle">
+          {paged.map((c) => {
+            const level = normalizeImportance(c.importanceLevel);
+            const isOpen = expanded === c.id;
+            return (
+              <li key={c.id} className="flex gap-3 px-4 py-4 sm:gap-4 sm:px-6">
+                <CalendarLeaf date={new Date(c.date)} locale={locale} size="sm" />
+                <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-fg-subtle">
+                  <span className="font-mono tabular-nums">{c.referenceNumber || "—"}</span>
+                  <span>{c.issuedBy?.name || t("common.school")}</span>
+                  <span className="ml-auto">
+                    <Badge tone={IMPORTANCE_TONE[level]} dot>
+                      {t(`importance.${level}`)}
+                    </Badge>
+                  </span>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                  disabled={safePage === totalPages}
-                  className="px-3 py-1.5 rounded-lg border border-line bg-elev-1 text-xs font-semibold disabled:opacity-50 disabled:cursor-not-allowed hover:bg-elev-3"
-                >
-                  Next
-                </button>
-              </div>
-            </div>
-          )}
-        </div>
+                <h3 className="mt-1 text-[15px] font-semibold leading-snug text-fg">{c.subject}</h3>
+                <p className={`mt-1 whitespace-pre-line text-sm leading-relaxed text-fg-muted ${isOpen ? "" : "line-clamp-2"}`}>{c.content}</p>
+                {c.content.length > 160 && (
+                  <button
+                    type="button"
+                    onClick={() => setExpanded(isOpen ? null : c.id)}
+                    className="mt-1 text-xs font-semibold text-primary hover:underline"
+                  >
+                    {isOpen ? t("common.showLess") : t("common.readMore")}
+                  </button>
+                )}
+                {(c.attachments?.length ?? 0) > 0 && (
+                  <div className="mt-2.5 flex flex-wrap gap-2">
+                    {c.attachments!.map((file) =>
+                      /^https?:\/\//i.test(file) ? (
+                        <a
+                          key={file}
+                          href={file}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs text-fg hover:bg-elev-2"
+                        >
+                          <FileText size={13} className="shrink-0 text-primary" />
+                          <span className="truncate">{fileLabel(file)}</span>
+                          <Download size={13} className="shrink-0 text-fg-subtle" />
+                        </a>
+                      ) : (
+                        <span
+                          key={file}
+                          className="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs text-fg-muted"
+                        >
+                          <FileText size={13} className="shrink-0 text-primary" />
+                          <span className="truncate">{fileLabel(file)}</span>
+                        </span>
+                      )
+                    )}
+                  </div>
+                )}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
       )}
-    </section>
+
+      {filtered.length > PAGE_SIZE && (
+        <TablePager
+          page={safePage}
+          totalPages={totalPages}
+          total={filtered.length}
+          pageSize={PAGE_SIZE}
+          onChange={setPage}
+          labels={{ previous: t("common.previous"), next: t("common.next"), range: (from, to, total) => t("common.showing", { from, to, total }) }}
+        />
+      )}
+    </Sheet>
   );
 }

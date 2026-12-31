@@ -86,6 +86,7 @@ export async function GET(req: Request) {
             { transactionId: { contains: q, mode: "insensitive" } },
             { hyperpgOrderId: { contains: q, mode: "insensitive" } },
             { hyperpgTxnId: { contains: q, mode: "insensitive" } },
+            { upiUtr: { contains: q, mode: "insensitive" } },
             { collectedByName: { contains: q, mode: "insensitive" } },
             { student: { admissionNumber: { contains: q, mode: "insensitive" } } },
             { student: { user: { name: { contains: q, mode: "insensitive" } } } },

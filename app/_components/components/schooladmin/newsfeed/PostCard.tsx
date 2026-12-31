@@ -5,6 +5,7 @@ import { Heart, ChevronLeft, ChevronRight, Download } from "lucide-react";
 import { formatRelativeTime } from "../../../utils/format";
 import { downloadImageFromUrl } from "../../../utils/downloadImage";
 import type { NewsFeedItem } from "../../../hooks/useNewsFeeds";
+import { InitialsAvatar } from "../../common/ui";
 
 interface PostCardProps {
   post: NewsFeedItem;
@@ -13,7 +14,7 @@ interface PostCardProps {
 }
 
 export default function PostCard({ post, onLike, isLiking = false }: PostCardProps) {
-  const photoUrl = post.createdBy?.photoUrl ?? "https://ui-avatars.com/api/?name=School&background=random&color=fff&size=128";
+  const photoUrl = post.createdBy?.photoUrl ?? null;
   const authorName = post.createdBy?.name ?? "School";
   const timeStr = formatRelativeTime(post.createdAt);
 
@@ -37,94 +38,64 @@ export default function PostCard({ post, onLike, isLiking = false }: PostCardPro
   const goNext = () => setCurrentIndex((i) => (i >= images.length - 1 ? 0 : i + 1));
 
   return (
-    <article className="bg-elev-1 border border-line rounded-2xl md:rounded-3xl overflow-hidden">
-      {/* Header: avatar + name + time, Published pill */}
-      <div className="p-3 sm:p-4 flex justify-between items-start gap-2">
-        <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
-          <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-elev-3 flex-shrink-0 overflow-hidden ring-2 ring-line-strong">
-            <div className="w-full h-full flex items-center justify-center text-fg text-sm font-semibold">
-              <img src={photoUrl} alt={authorName} className="w-full h-full object-cover" />
-            </div>
-          </div>
-          <div className="min-w-0">
-            <p className="font-semibold text-sm sm:text-base leading-tight truncate text-fg">{authorName}</p>
-            <p className="text-xs text-fg-muted mt-0.5">{timeStr}</p>
-          </div>
+    <article className="overflow-hidden rounded-2xl border border-line bg-elev-1">
+      <header className="flex items-center gap-3 px-5 pt-4">
+        <InitialsAvatar name={authorName || "School"} src={photoUrl} />
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm font-semibold text-fg">{authorName}</p>
+          <p className="text-xs text-fg-subtle">{timeStr}</p>
         </div>
-        <span className="bg-primary/10 text-primary text-[10px] sm:text-xs px-2 sm:px-3 py-1 rounded-full border border-primary/20 font-medium shrink-0">
-          Published
-        </span>
+      </header>
+
+      <div className="px-5 pb-4 pt-3">
+        <h3 className="text-[15px] font-semibold leading-snug text-fg">{post.title}</h3>
+        {post.description ? (
+          <p className="mt-1.5 whitespace-pre-wrap text-sm leading-relaxed text-fg-muted">{post.description}</p>
+        ) : null}
       </div>
 
       {images.length > 0 && (
-        <div className="relative w-full bg-well group">
+        <div className="group relative w-full bg-well">
+          <img src={images[currentIndex]} alt="" className="block max-h-[560px] w-full object-contain" />
           <button
             type="button"
             onClick={() => handleDownloadImage(currentIndex)}
             disabled={downloadingIndex === currentIndex}
-            className="absolute right-2 top-2 z-10 w-9 h-9 rounded-full bg-black/55 hover:bg-elev-2 text-fg flex items-center justify-center transition opacity-90 hover:opacity-100 disabled:opacity-50"
+            className="absolute right-3 top-3 inline-flex h-9 w-9 items-center justify-center rounded-full bg-black/55 text-white transition hover:bg-black/75 disabled:opacity-50"
             aria-label="Download image"
             title="Download image"
           >
-            <Download className="w-4 h-4" />
+            <Download size={16} />
           </button>
-          <img
-            src={images[currentIndex]}
-            alt=""
-            className="w-full h-auto block"
-          />
           {hasMultiple && (
             <>
-              <button
-                type="button"
-                onClick={goPrev}
-                className="absolute left-2 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-black/50 hover:bg-elev-2 text-fg flex items-center justify-center transition opacity-80 group-hover:opacity-100"
-                aria-label="Previous photo"
-              >
-                <ChevronLeft className="w-5 h-5" />
+              <button type="button" onClick={goPrev} className="absolute left-3 top-1/2 -translate-y-1/2 inline-flex h-9 w-9 items-center justify-center rounded-full bg-black/55 text-white transition hover:bg-black/75" aria-label="Previous photo">
+                <ChevronLeft size={18} />
               </button>
-              <button
-                type="button"
-                onClick={goNext}
-                className="absolute right-2 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-black/50 hover:bg-elev-2 text-fg flex items-center justify-center transition opacity-80 group-hover:opacity-100"
-                aria-label="Next photo"
-              >
-                <ChevronRight className="w-5 h-5" />
+              <button type="button" onClick={goNext} className="absolute right-3 top-1/2 -translate-y-1/2 inline-flex h-9 w-9 items-center justify-center rounded-full bg-black/55 text-white transition hover:bg-black/75" aria-label="Next photo">
+                <ChevronRight size={18} />
               </button>
-              <div className="absolute bottom-2 left-1/2 -translate-x-1/2 flex gap-1.5">
-                {images.map((_, i) => (
-                  <span
-                    key={i}
-                    className={`w-1.5 h-1.5 rounded-full transition ${
-                      i === currentIndex ? "bg-white" : "bg-elev-3"
-                    }`}
-                    aria-hidden
-                  />
-                ))}
-              </div>
+              <span className="absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-black/55 px-2 py-0.5 text-[11px] font-medium text-white tabular-nums">
+                {currentIndex + 1} / {images.length}
+              </span>
             </>
           )}
         </div>
       )}
 
-      <div className="p-4 sm:p-5 md:p-6 bg-elev-2/90 ">
+      <footer className="flex items-center border-t border-line px-3 py-2">
         <button
           type="button"
           onClick={() => onLike(post.id)}
           disabled={isLiking}
-          className="mb-3 flex items-center gap-2 text-fg-muted transition hover:text-red-700 dark:hover:text-red-400 touch-manipulation disabled:cursor-not-allowed disabled:opacity-70 sm:mb-4"
+          aria-pressed={post.likedByMe}
+          className="inline-flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm text-fg-muted transition-colors hover:bg-elev-2 hover:text-fg disabled:opacity-60"
         >
-          <Heart
-            className={`w-4 h-4 sm:w-5 sm:h-5 transition ${post.likedByMe ? "fill-red-500 text-red-600 dark:text-red-500" : ""}`}
-          />
-          <span className="text-xs sm:text-sm font-medium">{post.likes}</span>
+          <Heart size={16} className={post.likedByMe ? "fill-red-500 text-red-500" : ""} />
+          <span className="font-medium tabular-nums">{post.likes}</span>
+          <span className="sr-only">likes</span>
         </button>
-
-        <h4 className="text-base sm:text-lg font-bold mb-2 text-fg leading-tight">{post.title}</h4>
-        <p className="text-fg text-xs sm:text-sm leading-relaxed whitespace-pre-wrap">
-          {post.description}
-        </p>
-      </div>
+      </footer>
     </article>
   );
 }

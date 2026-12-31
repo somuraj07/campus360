@@ -78,7 +78,8 @@ export const EDIT_GATEWAY_OPTIONS: Array<{ value: string; label: string }> = [
   { value: "OFFLINE_CHEQUE", label: "Cheque" },
   { value: "OFFLINE_DD", label: "Demand draft (DD)" },
   { value: "OFFLINE_OTHERS", label: "Others" },
-  { value: "HYPERPG", label: "Online — payment gateway (HyperPG)" },
+  { value: "UPI_ONLINE", label: "Online (UPI, parent portal)" },
+  { value: "HYPERPG", label: "Online (old payment gateway)" },
 ];
 
 export function formatPaymentMethod(method?: string) {
@@ -91,7 +92,7 @@ export function formatPaymentMethod(method?: string) {
   if (m === "ONLINE" || m === "OFFLINE_ONLINE") return "Online";
   if (m === "BANK_TRANSFER" || m === "OFFLINE_BANK_TRANSFER") return "Bank Transfer";
   if (m === "CARD" || m === "OFFLINE_CARD") return "Card";
-  if (m === "HYPERPG") return "Online";
+  if (m === "HYPERPG" || m === "UPI_ONLINE") return "Online";
   if (m === "OFFLINE_OTHERS" || m === "OTHERS") return "Others";
   if (m.startsWith("OFFLINE_")) {
     return m

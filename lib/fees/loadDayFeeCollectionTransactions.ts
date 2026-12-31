@@ -83,6 +83,7 @@ async function loadFeeReportTransactionsInRange(
         gateway: true,
         transactionId: true,
         hyperpgTxnId: true,
+        upiUtr: true,
         createdAt: true,
         collectedByName: true,
         collectedByUserId: true,
@@ -189,7 +190,8 @@ async function loadFeeReportTransactionsInRange(
       receiptNo: p.receiptNo,
       createdAt: p.createdAt.toISOString(),
       transactionId: p.transactionId,
-      hyperpgTxnId: p.hyperpgTxnId,
+      // Reports read this as "the online bank reference": the UPI UTR, or the old gateway's txn id.
+      hyperpgTxnId: p.upiUtr ?? p.hyperpgTxnId,
       collectedByName:
         resolvePaymentCollectorDisplayName(
           p.collectedByName,

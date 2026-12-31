@@ -94,9 +94,9 @@ export default function PrivacyPolicyPage() {
               <li>
                 <strong>Fee and payment details:</strong> fee structure, amounts due
                 and paid, discounts, receipts, and payment status. Online payments are
-                processed by our payment partner (HyperPG / Juspay). We receive
-                transaction status and references. We do not store full card numbers,
-                UPI PINs, or net-banking passwords.
+                made by UPI directly to the school's bank account. We keep the amount,
+                status and the bank reference (UTR) of each payment. We never see or
+                store UPI PINs, card numbers, or net-banking passwords.
               </li>
               <li>
                 <strong>Files you upload:</strong> profile photos, logos, and
@@ -142,9 +142,9 @@ export default function PrivacyPolicyPage() {
                 on its staff may access student data.
               </li>
               <li>
-                <strong>Payment processing.</strong> When you pay fees online, payment
-                details needed to complete the transaction are shared with HyperPG /
-                Juspay and the banks or UPI apps you choose at checkout.
+                <strong>Payment processing.</strong> When you pay fees online, you pay
+                the school directly through the UPI app and bank you choose. The payment
+                is confirmed from the credit alert the school's bank sends to the school.
               </li>
               <li>
                 <strong>File storage.</strong> Uploaded photos and documents are stored

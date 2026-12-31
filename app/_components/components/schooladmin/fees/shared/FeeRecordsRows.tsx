@@ -3,6 +3,25 @@ import type { FeeRecord } from "../types";
 import { schoolAdminStudentDetailsFeesUrl, warmSchoolAdminStudentDetails } from "../studentDetailsNav";
 import { isInactiveStudentStatus } from "@/lib/students/resolveStudentDisplayClass";
 import { formatRupee, roundRupee } from "@/lib/formatRupee";
+import { ClipboardList } from "lucide-react";
+import { Badge, EmptyState } from "../../../common/ui";
+
+const classLabel = (f: FeeRecord) =>
+  f.student.class ? `${f.student.class.name}${f.student.class.section ? `-${f.student.class.section}` : ""}` : "—";
+
+const discountOf = (f: FeeRecord) => Math.max((f.totalFee || 0) - (f.finalFee || 0), 0);
+
+function StatusBadge({ f }: { f: FeeRecord }) {
+  return f.remainingFee <= 0 ? (
+    <Badge tone="green" dot>
+      Paid
+    </Badge>
+  ) : (
+    <Badge tone="gold" dot>
+      Pending
+    </Badge>
+  );
+}
 
 export function FeeRecordsRows({
   paginatedFees,
@@ -11,147 +30,132 @@ export function FeeRecordsRows({
   paginatedFees: FeeRecord[];
   router: ReturnType<typeof useRouter>;
 }) {
+  const warm = (id: string) => {
+    warmSchoolAdminStudentDetails(id);
+    router.prefetch(schoolAdminStudentDetailsFeesUrl(id));
+  };
+  const open = (id: string) => router.push(schoolAdminStudentDetailsFeesUrl(id));
+
+  if (paginatedFees.length === 0) {
+    return <EmptyState icon={ClipboardList} title="No fee records" description="Try a different class, status or search." />;
+  }
+
+  const nameButton = (f: FeeRecord) => (
+    <button
+      type="button"
+      className="text-left font-semibold text-fg underline-offset-2 hover:text-primary hover:underline"
+      title="Open student fee details"
+      onMouseEnter={() => warm(f.student.id)}
+      onFocus={() => warm(f.student.id)}
+      onClick={() => open(f.student.id)}
+    >
+      {f.student.user?.name || "—"}
+    </button>
+  );
+
   return (
     <>
-      <div className="space-y-3 sm:hidden">
-        {paginatedFees.length === 0 ? (
-          <div className="rounded-xl border border-line bg-well p-4 text-sm text-fg-muted">
-            No fee records found.
-          </div>
-        ) : (
-          paginatedFees.map((f) => (
-            <div key={f.id} className="rounded-xl border border-line bg-well p-4">
-              <button
-                type="button"
-                className="text-left text-base font-semibold text-fg underline-offset-2 hover:underline"
-                onMouseEnter={() => {
-                  warmSchoolAdminStudentDetails(f.student.id);
-                  router.prefetch(schoolAdminStudentDetailsFeesUrl(f.student.id));
-                }}
-                onClick={() => router.push(schoolAdminStudentDetailsFeesUrl(f.student.id))}
-              >
-                {f.student.user?.name || "-"}
-              </button>
-              {isInactiveStudentStatus(f.student.status) ? (
-                <span className="ml-2 inline-flex rounded-full border border-red-400/30 bg-red-500/10 px-2 py-0.5 text-[10px] font-semibold text-red-800 dark:text-red-200">
-                  Inactive
-                </span>
-              ) : null}
-              <div className="mt-3 space-y-2 text-sm">
-                <div className="flex items-center justify-between gap-3">
-                  <span className="text-fg-muted">Class</span>
-                  <span className="text-right text-fg">
-                    {f.student.class
-                      ? `${f.student.class.name}${f.student.class.section ? `-${f.student.class.section}` : ""}`
-                      : "-"}
-                  </span>
-                </div>
-                <div className="flex items-start justify-between gap-3">
-                  <span className="text-fg-muted">Fee Type</span>
-                  <span className="text-right text-fg-muted">
-                    {f.feeTypes
-                      ? `${f.feeTypes}${typeof f.feeTypeDueAmount === "number" ? ` (₹${formatRupee(f.feeTypeDueAmount)})` : ""}`
-                      : "-"}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between gap-3">
-                  <span className="text-fg-muted">Total</span>
-                  <span className="text-fg">₹{formatRupee(f.finalFee)}</span>
-                </div>
-                <div className="flex items-center justify-between gap-3">
-                  <span className="text-fg-muted">Discount</span>
-                  <span className="text-cyan-700 dark:text-cyan-300">
-                    {roundRupee(f.discountPercent)}% (₹
-                    {formatRupee(Math.max((f.totalFee || 0) - (f.finalFee || 0), 0))})
-                  </span>
-                </div>
-                <div className="flex items-center justify-between gap-3">
-                  <span className="text-fg-muted">Paid</span>
-                  <span className="text-emerald-700 dark:text-emerald-400">₹{formatRupee(f.amountPaid)}</span>
-                </div>
-                <div className="flex items-center justify-between gap-3">
-                  <span className="text-fg-muted">Pending</span>
-                  <span className="text-amber-700 dark:text-amber-400">₹{formatRupee(f.remainingFee)}</span>
-                </div>
-                <div className="pt-1">
-                  <span
-                    className={`inline-flex rounded px-2 py-1 text-xs ${
-                      f.remainingFee <= 0
-                        ? "bg-emerald-500/20 text-emerald-700 dark:text-emerald-400"
-                        : "bg-amber-500/20 text-amber-700 dark:text-amber-400"
-                    }`}
-                  >
-                    {f.remainingFee <= 0 ? "Paid" : "Pending"}
-                  </span>
-                </div>
+      {/* Mobile */}
+      <ul className="divide-y divide-line-subtle sm:hidden">
+        {paginatedFees.map((f) => (
+          <li key={f.id} className="px-5 py-4">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                {nameButton(f)}
+                <p className="mt-0.5 text-xs text-fg-subtle">
+                  {classLabel(f)}
+                  {isInactiveStudentStatus(f.student.status) ? " · Inactive" : ""}
+                </p>
               </div>
+              <StatusBadge f={f} />
             </div>
-          ))
-        )}
-      </div>
-      <div className="-mx-4 hidden overflow-x-auto px-4 sm:block sm:mx-0 sm:px-0">
-        <table className="min-w-[720px] w-full text-sm">
-          <thead>
-            <tr className="text-left text-fg-muted border-b border-line">
-              <th className="py-3">Student</th>
-              <th className="py-3">Class</th>
-              <th className="py-3">Fee Type</th>
-              <th className="py-3">Total</th>
-              <th className="py-3">Discount</th>
-              <th className="py-3">Paid</th>
-              <th className="py-3">Pending</th>
-              <th className="py-3">Status</th>
+            <dl className="mt-3 grid grid-cols-3 gap-2 text-xs">
+              <div>
+                <dt className="text-fg-subtle">Total</dt>
+                <dd className="mt-0.5 font-semibold text-fg tabular-nums">₹{formatRupee(f.finalFee)}</dd>
+              </div>
+              <div>
+                <dt className="text-fg-subtle">Paid</dt>
+                <dd className="mt-0.5 font-semibold text-fg tabular-nums">₹{formatRupee(f.amountPaid)}</dd>
+              </div>
+              <div>
+                <dt className="text-fg-subtle">Pending</dt>
+                <dd
+                  className={`mt-0.5 font-semibold tabular-nums ${f.remainingFee > 0 ? "text-red-700 dark:text-red-400" : "text-fg"}`}
+                >
+                  ₹{formatRupee(f.remainingFee)}
+                </dd>
+              </div>
+            </dl>
+            {f.feeTypes ? (
+              <p className="mt-2 text-xs text-fg-subtle">
+                {f.feeTypes}
+                {typeof f.feeTypeDueAmount === "number" ? ` (₹${formatRupee(f.feeTypeDueAmount)})` : ""}
+              </p>
+            ) : null}
+          </li>
+        ))}
+      </ul>
+
+      {/* Desktop */}
+      <div className="hidden overflow-x-auto sm:block">
+        <table className="w-full min-w-[860px] text-left text-sm">
+          <thead className="border-b border-line bg-well text-[11px] font-semibold uppercase tracking-wider text-fg-subtle">
+            <tr>
+              <th className="px-5 py-2.5">Student</th>
+              <th className="px-3 py-2.5">Class</th>
+              <th className="px-3 py-2.5">Fee type</th>
+              <th className="px-3 py-2.5 text-right">Total</th>
+              <th className="px-3 py-2.5 text-right">Discount</th>
+              <th className="px-3 py-2.5 text-right">Paid</th>
+              <th className="px-3 py-2.5 text-right">Pending</th>
+              <th className="px-5 py-2.5">Status</th>
             </tr>
           </thead>
-          <tbody>
-            {paginatedFees.map((f) => (
-              <tr key={f.id} className="border-b border-line-subtle">
-                <td
-                  className="py-3 cursor-pointer select-none underline-offset-2 hover:underline text-fg"
-                  title="Double-click to open student fee details"
-                  onMouseEnter={() => {
-                    warmSchoolAdminStudentDetails(f.student.id);
-                    router.prefetch(schoolAdminStudentDetailsFeesUrl(f.student.id));
-                  }}
-                  onDoubleClick={() => router.push(schoolAdminStudentDetailsFeesUrl(f.student.id))}
-                >
-                  {f.student.user?.name || "-"}
-                  {isInactiveStudentStatus(f.student.status) ? (
-                    <span className="ml-2 inline-flex rounded-full border border-red-400/30 bg-red-500/10 px-2 py-0.5 text-[10px] font-semibold text-red-800 dark:text-red-200">
-                      Inactive
-                    </span>
-                  ) : null}
-                </td>
-                <td className="py-3">
-                  {f.student.class
-                    ? `${f.student.class.name}${f.student.class.section ? `-${f.student.class.section}` : ""}`
-                    : "-"}
-                </td>
-                <td className="py-3 text-fg-muted">
-                  {f.feeTypes
-                    ? `${f.feeTypes}${typeof f.feeTypeDueAmount === "number" ? ` (₹${formatRupee(f.feeTypeDueAmount)})` : ""}`
-                    : "-"}
-                </td>
-                <td className="py-3">₹{formatRupee(f.finalFee)}</td>
-                <td className="py-3 text-cyan-700 dark:text-cyan-300">
-                  {roundRupee(f.discountPercent)}% (₹
-                  {formatRupee(Math.max((f.totalFee || 0) - (f.finalFee || 0), 0))})
-                </td>
-                <td className="py-3 text-emerald-700 dark:text-emerald-400">₹{formatRupee(f.amountPaid)}</td>
-                <td className="py-3 text-amber-700 dark:text-amber-400">₹{formatRupee(f.remainingFee)}</td>
-                <td className="py-3">
-                  <span
-                    className={`px-2 py-1 rounded text-xs ${
-                      f.remainingFee <= 0
-                        ? "bg-emerald-500/20 text-emerald-700 dark:text-emerald-400"
-                        : "bg-amber-500/20 text-amber-700 dark:text-amber-400"
+          <tbody className="divide-y divide-line-subtle">
+            {paginatedFees.map((f) => {
+              const discount = discountOf(f);
+              return (
+                <tr key={f.id} className="transition-colors hover:bg-elev-2">
+                  <td className="px-5 py-3">
+                    <div className="flex flex-wrap items-center gap-2">
+                      {nameButton(f)}
+                      {isInactiveStudentStatus(f.student.status) ? <Badge tone="red">Inactive</Badge> : null}
+                    </div>
+                  </td>
+                  <td className="whitespace-nowrap px-3 py-3 text-fg-muted">{classLabel(f)}</td>
+                  <td className="max-w-[16rem] px-3 py-3 text-fg-muted">
+                    {f.feeTypes
+                      ? `${f.feeTypes}${typeof f.feeTypeDueAmount === "number" ? ` (₹${formatRupee(f.feeTypeDueAmount)})` : ""}`
+                      : "—"}
+                  </td>
+                  <td className="whitespace-nowrap px-3 py-3 text-right font-medium text-fg tabular-nums">
+                    ₹{formatRupee(f.finalFee)}
+                  </td>
+                  <td className="whitespace-nowrap px-3 py-3 text-right text-fg-muted tabular-nums">
+                    {discount > 0 ? (
+                      <>
+                        ₹{formatRupee(discount)}
+                        <span className="ml-1 text-xs text-fg-subtle">({roundRupee(f.discountPercent)}%)</span>
+                      </>
+                    ) : (
+                      "—"
+                    )}
+                  </td>
+                  <td className="whitespace-nowrap px-3 py-3 text-right text-fg tabular-nums">₹{formatRupee(f.amountPaid)}</td>
+                  <td
+                    className={`whitespace-nowrap px-3 py-3 text-right font-medium tabular-nums ${
+                      f.remainingFee > 0 ? "text-red-700 dark:text-red-400" : "text-fg-subtle"
                     }`}
                   >
-                    {f.remainingFee <= 0 ? "Paid" : "Pending"}
-                  </span>
-                </td>
-              </tr>
-            ))}
+                    ₹{formatRupee(f.remainingFee)}
+                  </td>
+                  <td className="px-5 py-3">
+                    <StatusBadge f={f} />
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import PrimaryButton from "../../common/PrimaryButton";
+import { BookmarkPlus, Pencil, Plus, Trash2 } from "lucide-react";
 import { invalidateAssignCatalogCache } from "@/lib/fees/assignFeeCatalogCache";
 import {
   createExtraFeeHeadTemplate,
@@ -9,7 +9,7 @@ import {
   fetchExtraFeeHeadTemplates,
   updateExtraFeeHeadTemplate,
 } from "@/lib/api/extraFeeHeadTemplates";
-import { fieldClass, fieldLabelClass } from "../../common/ui";
+import { Badge, EmptyState, LoadingBlock, Panel, btnClass, fieldClass, fieldLabelClass } from "../../common/ui";
 
 const inputClass = fieldClass;
 
@@ -165,11 +165,11 @@ export default function ExtraFeeHeadTemplatesPanel({ onSuccess }: { onSuccess?: 
   };
 
   const splitCheckbox = (checked: boolean, onChange: (v: boolean) => void, idPrefix: string) => (
-    <label className="flex cursor-pointer items-start gap-2 rounded-lg border border-line bg-well px-3 py-2.5 text-xs text-fg-muted md:col-span-2">
+    <label className="flex cursor-pointer items-start gap-2.5 rounded-lg border border-line bg-surface px-3 py-2.5 text-xs text-fg-muted md:col-span-full">
       <input
         id={`${idPrefix}-split-2`}
         type="checkbox"
-        className="mt-0.5 h-4 w-4 shrink-0 rounded border-line-strong bg-well text-primary focus:ring-primary/40"
+        className="mt-0.5 h-4 w-4 shrink-0 rounded border-line-strong accent-primary"
         checked={checked}
         onChange={(e) => onChange(e.target.checked)}
       />
@@ -183,146 +183,134 @@ export default function ExtraFeeHeadTemplatesPanel({ onSuccess }: { onSuccess?: 
   );
 
   return (
-    <section className="rounded-2xl border border-line bg-elev-1 p-5 sm:p-6">
-      <header className="mb-6 border-b border-line pb-5">
-        <h3 className="text-lg font-semibold tracking-tight text-fg">Custom fee heads (saved templates)</h3>
-        <p className="mt-2 max-w-3xl text-sm leading-relaxed text-fg-muted">
-          Add any number of title + amount pairs. They are stored as reusable heads — students are not charged until
-          you assign them on <span className="font-medium text-fg-muted">Student Details → Fees → Assign from catalog</span>{" "}
-          (or Admission → Assign Fees).
-        </p>
-      </header>
-
-      <div className="rounded-xl border border-line bg-well p-4 sm:p-5 space-y-4">
-        <div className="text-xs font-semibold text-fg">Saved heads</div>
-        {loading ? (
-          <p className="text-sm text-fg-subtle py-4">Loading…</p>
-        ) : templates.length === 0 ? (
-          <p className="text-sm text-fg-subtle py-2">No custom heads yet. Add one below.</p>
-        ) : (
-          <ul className="max-h-64 overflow-y-auto space-y-2 pr-1">
-            {templates.map((t) => (
-              <li
-                key={t.id}
-                className="rounded-lg border border-line bg-elev-1 px-3 py-3 text-sm text-fg"
-              >
-                {editingId === t.id ? (
-                  <div className="grid grid-cols-1 gap-3 md:grid-cols-2 md:items-end">
-                    <div>
-                      <label className={labelClass}>Head title</label>
-                      <input
-                        type="text"
-                        value={editName}
-                        onChange={(e) => setEditName(e.target.value)}
-                        className={inputClass}
-                        placeholder="e.g. Books / Sports"
-                      />
-                    </div>
-                    <div>
-                      <label className={labelClass}>Amount (₹)</label>
-                      <input
-                        type="text"
-                        inputMode="decimal"
-                        autoComplete="off"
-                        value={editAmount}
-                        onChange={(e) => setEditAmount(sanitizeMoneyInput(e.target.value))}
-                        className={inputClass}
-                        placeholder="0.00"
-                      />
-                    </div>
-                    {splitCheckbox(editSplitIntoTwoInstallments, setEditSplitIntoTwoInstallments, `edit-${t.id}`)}
-                    <div className="flex flex-wrap gap-2 md:col-span-2">
-                      <button
-                        type="button"
-                        onClick={() => void saveEdit()}
-                        disabled={rowSavingId === t.id}
-                        className="inline-flex h-8 items-center rounded-lg bg-primary px-3 text-xs font-semibold text-on-primary hover:bg-primary-hover disabled:opacity-55"
-                      >
-                        {rowSavingId === t.id ? "Saving…" : "Save"}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={cancelEdit}
-                        className="rounded-xl border border-line-strong px-3 py-2 text-xs text-fg-muted hover:bg-elev-2"
-                      >
-                        Cancel
-                      </button>
-                    </div>
+    <Panel
+      title="Saved fee heads"
+      description="Reusable title + amount pairs. Nobody is charged until you assign a head from Student Details → Fees → Assign from catalog (or Admission → Assign Fees)."
+      icon={BookmarkPlus}
+      bodyClassName="p-0"
+    >
+      {loading ? (
+        <LoadingBlock label="Loading saved heads…" />
+      ) : templates.length === 0 ? (
+        <EmptyState icon={BookmarkPlus} title="No saved heads yet" description="Add your first one below." />
+      ) : (
+        <ul className="max-h-80 divide-y divide-line-subtle overflow-y-auto">
+          {templates.map((t) => (
+            <li key={t.id} className="px-5 py-3 text-sm">
+              {editingId === t.id ? (
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-2 md:items-end">
+                  <label className="block">
+                    <span className={labelClass}>Head title</span>
+                    <input
+                      type="text"
+                      value={editName}
+                      onChange={(e) => setEditName(e.target.value)}
+                      className={inputClass}
+                      placeholder="e.g. Books / Sports"
+                    />
+                  </label>
+                  <label className="block">
+                    <span className={labelClass}>Amount (₹)</span>
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      autoComplete="off"
+                      value={editAmount}
+                      onChange={(e) => setEditAmount(sanitizeMoneyInput(e.target.value))}
+                      className={`${inputClass} tabular-nums`}
+                      placeholder="0.00"
+                    />
+                  </label>
+                  {splitCheckbox(editSplitIntoTwoInstallments, setEditSplitIntoTwoInstallments, `edit-${t.id}`)}
+                  <div className="flex flex-wrap gap-2 md:col-span-2">
+                    <button
+                      type="button"
+                      onClick={() => void saveEdit()}
+                      disabled={rowSavingId === t.id}
+                      className={btnClass("primary", "sm")}
+                    >
+                      {rowSavingId === t.id ? "Saving…" : "Save"}
+                    </button>
+                    <button type="button" onClick={cancelEdit} className={btnClass("ghost", "sm")}>
+                      Cancel
+                    </button>
                   </div>
-                ) : (
-                  <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                    <div>
-                      <span className="font-medium text-fg">{t.name}</span>
-                      <span className="text-fg-subtle"> · </span>
-                      <span className="text-primary">₹{t.amount.toLocaleString("en-IN")}</span>
-                      {t.splitIntoTwoInstallments ? (
-                        <span className="ml-2 rounded-md border border-sky-500/30 bg-sky-500/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-sky-800 dark:text-sky-200">
-                          2 installments
-                        </span>
-                      ) : null}
-                    </div>
-                    <div className="flex gap-2 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => startEdit(t)}
-                        className="rounded-lg border border-line-strong px-3 py-1.5 text-xs text-fg hover:bg-elev-3"
-                      >
-                        Edit
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => void remove(t.id)}
-                        disabled={deletingId === t.id}
-                        className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-1.5 text-xs text-red-800 dark:text-red-200 hover:bg-red-500/20 disabled:opacity-50"
-                      >
-                        {deletingId === t.id ? "…" : "Delete"}
-                      </button>
-                    </div>
+                </div>
+              ) : (
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+                    <span className="font-medium text-fg">{t.name}</span>
+                    <span className="font-semibold text-fg tabular-nums">₹{t.amount.toLocaleString("en-IN")}</span>
+                    {t.splitIntoTwoInstallments ? <Badge tone="sky">2 installments</Badge> : null}
                   </div>
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
+                  <div className="flex shrink-0 gap-0.5">
+                    <button
+                      type="button"
+                      onClick={() => startEdit(t)}
+                      className={ROW_BTN}
+                      title="Edit"
+                      aria-label={`Edit ${t.name}`}
+                    >
+                      <Pencil size={15} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void remove(t.id)}
+                      disabled={deletingId === t.id}
+                      className={`${ROW_BTN} hover:!bg-red-500/10 hover:!text-red-600`}
+                      title="Delete"
+                      aria-label={`Delete ${t.name}`}
+                    >
+                      <Trash2 size={15} />
+                    </button>
+                  </div>
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
 
-        <div className="border-t border-line pt-4 space-y-3">
-          <div className="text-xs font-semibold text-fg">New head</div>
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 md:items-end">
-            <div>
-              <label className={labelClass} htmlFor="new-fee-head-title">
-                Head title
-              </label>
-              <input
-                id="new-fee-head-title"
-                type="text"
-                value={newName}
-                onChange={(e) => setNewName(e.target.value)}
-                className={inputClass}
-                placeholder="e.g. Transport / Lab / Uniform"
-              />
-            </div>
-            <div>
-              <label className={labelClass} htmlFor="new-fee-head-amount">
-                Amount (₹)
-              </label>
-              <input
-                id="new-fee-head-amount"
-                type="text"
-                inputMode="decimal"
-                autoComplete="off"
-                value={newAmount}
-                onChange={(e) => setNewAmount(sanitizeMoneyInput(e.target.value))}
-                className={inputClass}
-                placeholder="0.00"
-              />
-            </div>
-            {splitCheckbox(newSplitIntoTwoInstallments, setNewSplitIntoTwoInstallments, "new")}
-            <div className="md:col-span-2">
-              <PrimaryButton title={adding ? "Saving…" : "Save head"} loading={adding} onClick={() => void addHead()} />
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
+      <form
+        className="grid grid-cols-1 gap-3 border-t border-line bg-surface/50 px-5 py-4 md:grid-cols-[minmax(0,1fr)_180px_auto] md:items-end"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void addHead();
+        }}
+      >
+        <label className="block">
+          <span className={labelClass}>New head title</span>
+          <input
+            id="new-fee-head-title"
+            type="text"
+            value={newName}
+            onChange={(e) => setNewName(e.target.value)}
+            className={inputClass}
+            placeholder="e.g. Transport / Lab / Uniform"
+          />
+        </label>
+        <label className="block">
+          <span className={labelClass}>Amount (₹)</span>
+          <input
+            id="new-fee-head-amount"
+            type="text"
+            inputMode="decimal"
+            autoComplete="off"
+            value={newAmount}
+            onChange={(e) => setNewAmount(sanitizeMoneyInput(e.target.value))}
+            className={`${inputClass} tabular-nums`}
+            placeholder="0.00"
+          />
+        </label>
+        <button type="submit" disabled={adding} className={`${btnClass("primary")} h-11`}>
+          <Plus size={16} />
+          {adding ? "Saving…" : "Add head"}
+        </button>
+        {splitCheckbox(newSplitIntoTwoInstallments, setNewSplitIntoTwoInstallments, "new")}
+      </form>
+    </Panel>
   );
 }
+
+const ROW_BTN =
+  "inline-flex h-8 w-8 items-center justify-center rounded-lg text-fg-subtle transition-colors hover:bg-elev-2 hover:text-fg disabled:opacity-40";

@@ -39,7 +39,7 @@ export function useFeeTransactionsListState({
   const [refundTarget, setRefundTarget] = useState<TransactionItem | null>(null);
   const [page, setPage] = useState(1);
   const [collectorOptions, setCollectorOptions] = useState<Array<{ label: string; value: string }>>([
-    { label: "All staff", value: "" },
+    { label: "Collected by: anyone", value: "" },
   ]);
   const [selectedCollectorUserId, setSelectedCollectorUserId] = useState("");
 
@@ -73,7 +73,7 @@ export function useFeeTransactionsListState({
       .then(({ data }) => {
         const rows = Array.isArray(data?.collectors) ? data.collectors : [];
         setCollectorOptions([
-          { label: "All staff", value: "" },
+          { label: "Collected by: anyone", value: "" },
           ...rows.map((c: { userId: string; name: string }) => ({
             label: c.name,
             value: c.userId,
@@ -141,7 +141,7 @@ export function useFeeTransactionsListState({
     );
     const unique = Array.from(new Set([sectionFromClass, ...sectionFromStudents].filter(Boolean)));
     return [
-      { label: "All Sections", value: "" },
+      { label: "All sections", value: "" },
       ...unique.map((s) => ({ label: s, value: s })),
     ];
   }, [selectedClass, classStudents]);
@@ -153,7 +153,7 @@ export function useFeeTransactionsListState({
       )
     ).sort((a, b) => Number(b) - Number(a));
     return [
-      { label: "All Years", value: "" },
+      { label: "All years", value: "" },
       ...years.map((y) => ({ label: y, value: y })),
     ];
   }, [transactions]);

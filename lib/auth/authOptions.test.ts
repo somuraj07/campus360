@@ -115,6 +115,7 @@ describe("authOptions jwt callback", () => {
   it("does not query the DB when the token is fresh", async () => {
     const token = {
       ...baseToken,
+      accessEndsAt: null, // school plan already loaded
       _dbSyncAt: Date.now(),
       _lastSuccessfulSyncAt: Date.now(),
     };

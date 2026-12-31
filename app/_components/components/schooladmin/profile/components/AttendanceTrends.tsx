@@ -1,5 +1,6 @@
-import { LineChart, Line, XAxis, YAxis, ResponsiveContainer, Tooltip, CartesianGrid } from "recharts";
-import { Calendar } from "lucide-react";
+import { AreaChart, Area, XAxis, YAxis, ResponsiveContainer, Tooltip, CartesianGrid } from "recharts";
+import { CalendarCheck } from "lucide-react";
+import { Panel, EmptyState } from "../../../common/ui";
 
 type Props = {
   data?: Array<{ month: string; present: number; total: number; pct: number }>;
@@ -10,62 +11,71 @@ const MONTH_LABELS: Record<string, string> = {
   "07": "Jul", "08": "Aug", "09": "Sep", "10": "Oct", "11": "Nov", "12": "Dec",
 };
 
-export const AttendanceTrends = ({ data = [] }: Props) => {
-  const activeData = data.length > 0 ? data : [];
+type Row = { monthLabel: string; present: number; total: number; pct: number };
 
-  const chartData = activeData.map((d) => {
-    // Splits "2024-01" into ["2024", "01"]
+export const AttendanceTrends = ({ data = [] }: Props) => {
+  const chartData: Row[] = data.map((d) => {
     const [, month] = d.month.split("-");
-    return {
-      ...d,
-      monthLabel: MONTH_LABELS[month] ?? month,
-    };
+    const pct = d.total > 0 ? Math.round((d.present / d.total) * 100) : 0;
+    return { monthLabel: MONTH_LABELS[month] ?? month, present: d.present, total: d.total, pct };
   });
 
   return (
-    <div className="bg-elev-1 border border-line rounded-2xl p-4 sm:p-6 overflow-hidden min-w-0">
-      <h3 className="text-fg text-[15px] font-semibold flex items-center gap-2.5 mb-5">
-        <Calendar className="w-5 h-5 text-blue-700 dark:text-blue-400 flex-shrink-0" /> Attendance Trends
-      </h3>
-      <div className="h-52 sm:h-48 w-full min-h-[200px]">
-        {chartData.length > 0 ? (
+    <Panel title="Attendance" description="Monthly attendance rate" icon={CalendarCheck}>
+      {chartData.length > 0 ? (
+        <div className="h-64 w-full">
           <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={chartData} margin={{ left: -8, right: 4, bottom: 4 }}>
-              <CartesianGrid vertical={false} strokeDasharray="3 3" stroke="var(--elev-1)" />
-              <XAxis 
-                dataKey="monthLabel" 
-                axisLine={false} 
-                tickLine={false} 
-                tick={{ fill: "var(--fg-subtle)", fontSize: 12 }} 
-                dy={10}
+            <AreaChart data={chartData} margin={{ top: 8, right: 8, left: -16, bottom: 4 }}>
+              <defs>
+                <linearGradient id="attendanceFill" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="var(--primary)" stopOpacity={0.22} />
+                  <stop offset="100%" stopColor="var(--primary)" stopOpacity={0} />
+                </linearGradient>
+              </defs>
+              <CartesianGrid vertical={false} strokeDasharray="3 3" stroke="var(--line)" />
+              <XAxis
+                dataKey="monthLabel"
+                axisLine={false}
+                tickLine={false}
+                tick={{ fill: "var(--fg-subtle)", fontSize: 11 }}
+                dy={8}
               />
-              <YAxis 
-                axisLine={false} 
-                tickLine={false} 
-                tick={{ fill: "var(--fg-subtle)", fontSize: 12 }} 
-                domain={[0, 24]}
-                ticks={[0, 6, 12, 18, 24]}
+              <YAxis
+                axisLine={false}
+                tickLine={false}
+                tick={{ fill: "var(--fg-subtle)", fontSize: 11 }}
+                domain={[0, 100]}
+                ticks={[0, 25, 50, 75, 100]}
+                tickFormatter={(v) => `${v}%`}
               />
               <Tooltip
-                contentStyle={{ background: "var(--surface)", border: "1px solid var(--line)", borderRadius: "12px", color: "var(--fg)" }}
-                itemStyle={{ color: "#3b82f6" }}
+                contentStyle={{
+                  background: "var(--surface)",
+                  border: "1px solid var(--line)",
+                  borderRadius: 10,
+                  color: "var(--fg)",
+                  fontSize: 12,
+                }}
+                formatter={(_v, _n, item) => {
+                  const row = item?.payload as Row | undefined;
+                  return [row ? `${row.pct}% (${row.present}/${row.total} days)` : "", "Present"];
+                }}
               />
-              <Line 
-                type="monotone" 
-                dataKey="present" 
-                stroke="#3b82f6" 
-                strokeWidth={3} 
-                dot={{ fill: "#3b82f6", r: 4, strokeWidth: 2 }} 
-                activeDot={{ r: 6, strokeWidth: 0 }}
+              <Area
+                type="monotone"
+                dataKey="pct"
+                stroke="var(--primary)"
+                strokeWidth={2.5}
+                fill="url(#attendanceFill)"
+                dot={{ r: 3, fill: "var(--primary)", strokeWidth: 0 }}
+                activeDot={{ r: 5, strokeWidth: 0 }}
               />
-            </LineChart>
+            </AreaChart>
           </ResponsiveContainer>
-        ) : (
-          <div className="flex items-center justify-center h-full text-fg-subtle text-sm">
-            No attendance data
-          </div>
-        )}
-      </div>
-    </div>
+        </div>
+      ) : (
+        <EmptyState icon={CalendarCheck} title="No attendance yet" description="Monthly attendance appears once it's marked." />
+      )}
+    </Panel>
   );
 };

@@ -2,11 +2,10 @@
 
 import { useState } from "react";
 import SelectInput from "../../common/SelectInput";
-import PrimaryButton from "../../common/PrimaryButton";
-import SecondaryButton from "../../common/SecondaryButton";
+import { PlusCircle } from "lucide-react";
 import type { Class, Student } from "./types";
 import { createExtraFee } from "@/lib/api/hostelMessFees";
-import { fieldClass, fieldLabelClass } from "../../common/ui";
+import { Panel, Segmented, btnClass, fieldClass, fieldLabelClass } from "../../common/ui";
 
 const inputClass = fieldClass;
 
@@ -19,7 +18,6 @@ interface AddExtraFeeFormProps {
 }
 
 export default function AddExtraFeeForm({ classes, students, onSuccess }: AddExtraFeeFormProps) {
-  const [showForm, setShowForm] = useState(false);
   const [name, setName] = useState("");
   const [amount, setAmount] = useState("");
   const [targetType, setTargetType] = useState<"SCHOOL" | "CLASS" | "SECTION" | "STUDENT">("SCHOOL");
@@ -56,7 +54,6 @@ export default function AddExtraFeeForm({ classes, students, onSuccess }: AddExt
         alert(data.message || "Failed to add extra fee");
         return;
       }
-      setShowForm(false);
       setName("");
       setAmount("");
       setClassId("");
@@ -72,105 +69,129 @@ export default function AddExtraFeeForm({ classes, students, onSuccess }: AddExt
 
   const sections = Array.from(new Set(classes.map((c) => c.section).filter(Boolean))) as string[];
 
+  const resetFields = () => {
+    setName("");
+    setAmount("");
+    setClassId("");
+    setSection("");
+    setStudentId("");
+    setTargetType("SCHOOL");
+    setResidencyScope("ALL");
+    setSplitIntoTwoInstallments(false);
+  };
+
   return (
-    <section className="rounded-2xl border border-line bg-elev-1 p-5 sm:p-6">
-      <div className="mb-6 flex flex-col gap-3 border-b border-line pb-5 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h3 className="text-lg font-semibold tracking-tight text-fg">Other extra fees</h3>
-          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-fg-muted">
-            Add uniform, bus, library, or custom heads. Use residency to limit who is charged.
-          </p>
-        </div>
-        {!showForm && (
-          <div className="shrink-0 sm:pb-0">
-            <SecondaryButton title="Add extra fee" onClick={() => setShowForm(true)} />
-          </div>
-        )}
-      </div>
-
-      {!showForm ? null : (
-        <div className="space-y-6">
+    <Panel
+      title="Charge an extra fee"
+      description="Uniform, bus, library or any custom head — for the whole school, a class, a section or one student."
+      icon={PlusCircle}
+    >
+      <form
+        className="space-y-5"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void handleSubmit();
+        }}
+      >
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5">
-            <div>
-              <label className={labelClass} htmlFor="extra-fee-name">
-                Fee name
-              </label>
-              <input
-                id="extra-fee-name"
-                type="text"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                className={inputClass}
-                placeholder="e.g. Uniform Fee, Bus Fee"
-              />
-            </div>
-            <div>
-              <label className={labelClass} htmlFor="extra-fee-amount">
-                Amount (₹)
-              </label>
-              <input
-                id="extra-fee-amount"
-                type="text"
-                inputMode="decimal"
-                autoComplete="off"
-                value={amount}
-                onChange={(e) => {
-                  const v = e.target.value.replace(/[^\d.]/g, "");
-                  const dot = v.indexOf(".");
-                  if (dot === -1) {
-                    setAmount(v);
-                    return;
-                  }
-                  const intPart = v.slice(0, dot).replace(/\D/g, "");
-                  const frac = v.slice(dot + 1).replace(/\D/g, "").slice(0, 2);
-                  setAmount(frac.length > 0 ? `${intPart}.${frac}` : `${intPart}.`);
-                }}
-                className={inputClass}
-                placeholder="0"
-              />
-            </div>
-          </div>
-
-          <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-line bg-well px-3 py-3 text-xs text-fg">
+          <div>
+            <label className={labelClass} htmlFor="extra-fee-name">
+              Fee name
+            </label>
             <input
-              type="checkbox"
-              className="mt-0.5 h-4 w-4 shrink-0 rounded border-line-strong bg-well text-primary focus:ring-primary/40"
-              checked={splitIntoTwoInstallments}
-              onChange={(e) => setSplitIntoTwoInstallments(e.target.checked)}
-            />
-            <span>
-              <span className="font-medium text-fg">Two installments (50% + 50%)</span>
-              <span className="mt-0.5 block text-[11px] text-fg-subtle">
-                Student fee breakdown shows 1st and 2nd installment cards for this head.
-              </span>
-            </span>
-          </label>
-
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5">
-            <SelectInput
-              label="Apply to"
-              value={targetType}
-              onChange={(v) => setTargetType(v as "SCHOOL" | "CLASS" | "SECTION" | "STUDENT")}
-              options={[
-                { label: "Entire school", value: "SCHOOL" },
-                { label: "Particular class", value: "CLASS" },
-                { label: "Section", value: "SECTION" },
-                { label: "Particular student", value: "STUDENT" },
-              ]}
-            />
-            <SelectInput
-              label="Residency"
-              value={residencyScope}
-              onChange={(v) => setResidencyScope(v as "ALL" | "HOSTELLER" | "DAY_SCHOLAR")}
-              options={[
-                { label: "All students", value: "ALL" },
-                { label: "Hostel only", value: "HOSTELLER" },
-                { label: "Day scholars only", value: "DAY_SCHOLAR" },
-              ]}
+              id="extra-fee-name"
+              type="text"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              className={inputClass}
+              placeholder="e.g. Uniform Fee, Bus Fee"
             />
           </div>
+          <div>
+            <label className={labelClass} htmlFor="extra-fee-amount">
+              Amount (₹)
+            </label>
+            <input
+              id="extra-fee-amount"
+              type="text"
+              inputMode="decimal"
+              autoComplete="off"
+              value={amount}
+              onChange={(e) => {
+                const v = e.target.value.replace(/[^\d.]/g, "");
+                const dot = v.indexOf(".");
+                if (dot === -1) {
+                  setAmount(v);
+                  return;
+                }
+                const intPart = v.slice(0, dot).replace(/\D/g, "");
+                const frac = v.slice(dot + 1).replace(/\D/g, "").slice(0, 2);
+                setAmount(frac.length > 0 ? `${intPart}.${frac}` : `${intPart}.`);
+              }}
+              className={inputClass}
+              placeholder="0"
+            />
+          </div>
+        </div>
 
-          {targetType === "CLASS" && (
+        <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-line bg-surface px-3 py-3 text-xs text-fg">
+          <input
+            type="checkbox"
+            className="mt-0.5 h-4 w-4 shrink-0 rounded border-line-strong accent-primary"
+            checked={splitIntoTwoInstallments}
+            onChange={(e) => setSplitIntoTwoInstallments(e.target.checked)}
+          />
+          <span>
+            <span className="font-medium text-fg">Two installments (50% + 50%)</span>
+            <span className="mt-0.5 block text-[11px] text-fg-subtle">
+              Student fee breakdown shows 1st and 2nd installment cards for this head.
+            </span>
+          </span>
+        </label>
+
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5">
+          <div>
+            <span className={labelClass}>Apply to</span>
+            <Segmented<"SCHOOL" | "CLASS" | "SECTION" | "STUDENT">
+              value={targetType}
+              onChange={setTargetType}
+              options={[
+                { label: "School", value: "SCHOOL" },
+                { label: "Class", value: "CLASS" },
+                { label: "Section", value: "SECTION" },
+                { label: "Student", value: "STUDENT" },
+              ]}
+              className="w-full [&>button]:flex-1 [&>button]:px-2"
+            />
+          </div>
+          <SelectInput
+            label="Residency"
+            value={residencyScope}
+            onChange={(v) => setResidencyScope(v as "ALL" | "HOSTELLER" | "DAY_SCHOLAR")}
+            options={[
+              { label: "All students", value: "ALL" },
+              { label: "Hostel only", value: "HOSTELLER" },
+              { label: "Day scholars only", value: "DAY_SCHOLAR" },
+            ]}
+          />
+        </div>
+
+        {targetType === "CLASS" && (
+          <SelectInput
+            label="Class"
+            value={classId}
+            onChange={setClassId}
+            options={[
+              { label: "Select class", value: "" },
+              ...classes.map((c) => ({
+                label: `${c.name}${c.section ? `-${c.section}` : ""}`,
+                value: c.id,
+              })),
+            ]}
+          />
+        )}
+        {targetType === "SECTION" && (
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5">
             <SelectInput
               label="Class"
               value={classId}
@@ -183,61 +204,41 @@ export default function AddExtraFeeForm({ classes, students, onSuccess }: AddExt
                 })),
               ]}
             />
-          )}
-          {targetType === "SECTION" && (
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5">
-              <SelectInput
-                label="Class"
-                value={classId}
-                onChange={setClassId}
-                options={[
-                  { label: "Select class", value: "" },
-                  ...classes.map((c) => ({
-                    label: `${c.name}${c.section ? `-${c.section}` : ""}`,
-                    value: c.id,
-                  })),
-                ]}
-              />
-              <SelectInput
-                label="Section"
-                value={section}
-                onChange={setSection}
-                options={[
-                  { label: "Select section", value: "" },
-                  ...sections.map((s) => ({ label: s, value: s })),
-                ]}
-              />
-            </div>
-          )}
-          {targetType === "STUDENT" && (
             <SelectInput
-              label="Student"
-              value={studentId}
-              onChange={setStudentId}
+              label="Section"
+              value={section}
+              onChange={setSection}
               options={[
-                { label: "Select student", value: "" },
-                ...students.map((s) => ({
-                  label: `${s.user.name || s.admissionNumber}`,
-                  value: s.id,
-                })),
+                { label: "Select section", value: "" },
+                ...sections.map((s) => ({ label: s, value: s })),
               ]}
             />
-          )}
-
-          <div className="flex flex-col-reverse gap-3 border-t border-line pt-5 sm:flex-row sm:items-center sm:justify-end">
-            <button
-              type="button"
-              onClick={() => setShowForm(false)}
-              className="min-h-[44px] w-full rounded-xl border border-line-strong px-4 py-2.5 text-sm font-medium text-fg transition hover:bg-elev-2 sm:w-auto sm:min-w-[7.5rem]"
-            >
-              Cancel
-            </button>
-            <div className="w-full sm:max-w-xs sm:flex-1">
-              <PrimaryButton title={saving ? "Adding…" : "Add fee"} loading={saving} onClick={handleSubmit} />
-            </div>
           </div>
+        )}
+        {targetType === "STUDENT" && (
+          <SelectInput
+            label="Student"
+            value={studentId}
+            onChange={setStudentId}
+            options={[
+              { label: "Select student", value: "" },
+              ...students.map((s) => ({
+                label: `${s.user.name || s.admissionNumber}`,
+                value: s.id,
+              })),
+            ]}
+          />
+        )}
+
+        <div className="flex flex-col-reverse gap-2 border-t border-line pt-4 sm:flex-row sm:justify-end">
+          <button type="button" onClick={resetFields} disabled={saving} className={btnClass("ghost")}>
+            Clear
+          </button>
+          <button type="submit" disabled={saving} className={btnClass("primary")}>
+            {saving ? "Adding…" : "Add fee"}
+          </button>
         </div>
-      )}
-    </section>
+      </form>
+    </Panel>
   );
 }

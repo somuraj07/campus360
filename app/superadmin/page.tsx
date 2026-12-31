@@ -11,6 +11,7 @@ import AddChairman from "@/app/_components/components/superadmin/AddChairman";
 import Schools from "@/app/_components/components/superadmin/Schools";
 import Transactions from "@/app/_components/components/superadmin/Transactions";
 import Subscriptions from "@/app/_components/components/superadmin/Subscriptions";
+import Trials from "@/app/_components/components/superadmin/Trials";
 import RequiredRoles from "@/app/_components/auth/RequiredRoles";
 
 const SUPERADMIN_TAB_TITLES: Record<string, string> = {
@@ -20,6 +21,7 @@ const SUPERADMIN_TAB_TITLES: Record<string, string> = {
   schools: "Schools",
   removeschools: "Remove schools",
   subscriptions: "Subscriptions",
+  trials: "Trials & Plans",
   transactions: "Transactions",
 };
 
@@ -100,6 +102,8 @@ function SuperAdminContent() {
         return <Schools variant="remove" />;
       case "subscriptions":
         return <Subscriptions />;
+      case "trials":
+        return <Trials />;
       case "transactions":
         return <Transactions />;
       default:

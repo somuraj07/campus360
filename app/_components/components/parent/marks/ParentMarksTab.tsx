@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useMemo } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { useSession } from "next-auth/react";
 import {
@@ -9,20 +9,14 @@ import {
   peekParentAnalytics,
   peekParentPortalAny,
 } from "@/lib/parent/loadParentPortal";
-import {
-  TrendingUp,
-  Award,
-  Target,
-  Download,
-  Loader2,
-} from "lucide-react";
-import ProgressReport from "./ProgressReport";
-import SubjectPerformance from "./SubjetPerformance";
+import { Download, GraduationCap, Loader2 } from "lucide-react";
+import { useParentT, type MsgKey } from "@/app/_components/i18n/parent/ParentI18n";
+import { EmptyState, Segmented, btnClass } from "../../common/ui";
+import { GradeCircle, Meter, Sheet, DiaryPage, DiaryHeader } from "../kit/diary";
 import ParentTimellyLoader from "../ParentTimellyLoader";
 import { downloadParentPortalPdf } from "@/lib/parent/downloadParentPortalPdf";
 import { currentAcademicYearLabel, resolveSchoolBrand, type SchoolBrand } from "@/lib/school/resolveSchoolBrand";
 import MarksReportTemplate, { type MarksReportData } from "../../pdf/MarksReportTemplate";
-import { useRef } from "react";
 
 interface Mark {
   id: string;
@@ -52,17 +46,23 @@ function calculateGrade(percentage: number): string {
   return "D";
 }
 
-function getGradeLabel(percentage: number): string {
-  if (percentage >= 90) return "Excellent";
-  if (percentage >= 80) return "Very Good";
-  if (percentage >= 70) return "Good";
-  if (percentage >= 60) return "Average";
-  if (percentage >= 50) return "Below Average";
-  return "Needs Improvement";
+function gradeLabelKey(percentage: number): MsgKey {
+  if (percentage >= 90) return "mk.gl.excellent";
+  if (percentage >= 80) return "mk.gl.veryGood";
+  if (percentage >= 70) return "mk.gl.good";
+  if (percentage >= 60) return "mk.gl.average";
+  if (percentage >= 50) return "mk.gl.belowAverage";
+  return "mk.gl.needsImprovement";
+}
+
+/** Marks can be fractional (e.g. 47.5) — show them exactly, without trailing zeros. */
+function formatMarks(n: number) {
+  return Number.isFinite(n) ? String(Number(n.toFixed(2))) : "0";
 }
 
 export default function ParentMarksTab() {
   const { data: session } = useSession();
+  const { t } = useParentT();
   const userWithSchoolName = session?.user as { schoolName?: unknown } | undefined;
   const sessionSchoolName =
     typeof userWithSchoolName?.schoolName === "string" ? userWithSchoolName.schoolName : "";
@@ -156,7 +156,7 @@ export default function ParentMarksTab() {
       return {
         overallScore: 0,
         overallGrade: "N/A",
-        gradeLabel: "No Data",
+        gradeLabel: "common.noMarksYet" as MsgKey,
         totalMarks: 0,
         totalMaxMarks: 0,
       };
@@ -169,18 +169,59 @@ export default function ParentMarksTab() {
     );
     const overallScore = totalMaxMarks > 0 ? (totalMarks / totalMaxMarks) * 100 : 0;
     const overallGrade = calculateGrade(overallScore);
-    const gradeLabel = getGradeLabel(overallScore);
+    const gradeLabel = gradeLabelKey(overallScore);
 
     return {
       overallScore: Math.round(overallScore * 10) / 10,
       overallGrade,
       gradeLabel,
-      totalMarks: Math.round(totalMarks),
-      totalMaxMarks: Math.round(totalMaxMarks),
+      totalMarks: Number(totalMarks.toFixed(2)),
+      totalMaxMarks: Number(totalMaxMarks.toFixed(2)),
     };
   }, [filteredMarks]);
 
   const studentName = studentInfo?.name || "Student";
+
+  // One row per subject: the sum of every mark in the current filter (matches the overall score).
+  const subjectRows = useMemo(() => {
+    const map = new Map<string, { marks: number; total: number; grades: Set<string> }>();
+    for (const m of filteredMarks) {
+      const row = map.get(m.subject) ?? { marks: 0, total: 0, grades: new Set<string>() };
+      row.marks += m.marks;
+      row.total += m.totalMarks;
+      if (m.grade) row.grades.add(m.grade);
+      map.set(m.subject, row);
+    }
+    return Array.from(map.entries())
+      .map(([subject, r]) => {
+        const pct = r.total > 0 ? Math.round((r.marks / r.total) * 100) : 0;
+        // A teacher-entered grade is only meaningful when there's exactly one for the subject.
+        const grade = r.grades.size === 1 ? [...r.grades][0] : calculateGrade(pct);
+        return { subject, marks: r.marks, total: r.total, pct, grade };
+      })
+      .sort((a, b) => a.subject.localeCompare(b.subject));
+  }, [filteredMarks]);
+
+  const best = useMemo(
+    () => (subjectRows.length > 1 ? subjectRows.reduce((a, b) => (b.pct > a.pct ? b : a)) : null),
+    [subjectRows]
+  );
+
+  const examColumns = useMemo(() => examTypeOptions.filter((o) => o !== "ALL"), [examTypeOptions]);
+  const examGrid = useMemo(() => {
+    const grid = new Map<string, Map<string, { marks: number; total: number }>>();
+    for (const m of marks) {
+      const exam = (m.examType || "").trim();
+      if (!exam) continue;
+      const row = grid.get(m.subject) ?? new Map();
+      const cell = row.get(exam) ?? { marks: 0, total: 0 };
+      cell.marks += m.marks;
+      cell.total += m.totalMarks;
+      row.set(exam, cell);
+      grid.set(m.subject, row);
+    }
+    return grid;
+  }, [marks]);
 
   const reportData: MarksReportData = useMemo(
     () => ({
@@ -231,129 +272,158 @@ export default function ParentMarksTab() {
     }
   };
 
+  const header = (
+    <DiaryHeader
+      eyebrow={t("common.yourChild")}
+      title={t("nav.marks")}
+      description={`${studentInfo?.name || t("common.yourChild")}${
+        studentInfo?.class ? ` · ${t("common.class", { c: `${studentInfo.class}${studentInfo.section ? `-${studentInfo.section}` : ""}` })}` : ""
+      }`}
+      actions={
+        marks.length > 0 ? (
+          <button type="button" onClick={handleDownloadReport} disabled={generatingPdf} className={btnClass("secondary")}>
+            {generatingPdf ? <Loader2 size={16} className="animate-spin" /> : <Download size={16} />}
+            {t("common.downloadReport")}
+          </button>
+        ) : null
+      }
+    />
+  );
+
   if (loading) {
     return (
-      <div className="p-6 lg:p-10 min-h-screen text-fg flex items-center justify-center">
-        <ParentTimellyLoader preset="marks" className="w-full max-w-2xl" />
-      </div>
+      <DiaryPage>
+        {header}
+        <ParentTimellyLoader preset="marks" className="w-full" />
+      </DiaryPage>
+    );
+  }
+
+  if (marks.length === 0) {
+    return (
+      <DiaryPage>
+        {header}
+        <Sheet>
+          <EmptyState icon={GraduationCap} title={t("mk.emptyTitle")} description={t("mk.emptyDesc")} />
+        </Sheet>
+      </DiaryPage>
     );
   }
 
   return (
-    <div className="mx-auto w-full max-w-[1400px] space-y-5 pb-10 text-fg sm:space-y-6">
+    <DiaryPage>
+      {header}
 
-      {/* HEADER */}
-      <div>
-        <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+      {examTypeOptions.length > 2 && (
+        <div className="-mx-3 overflow-x-auto px-3 no-scrollbar sm:mx-0 sm:px-0">
+          <Segmented
+            value={examTypeFilter}
+            onChange={setExamTypeFilter}
+            options={examTypeOptions.map((o) => ({ value: o, label: o === "ALL" ? t("common.allExams") : o }))}
+          />
+        </div>
+      )}
+
+      {/* Top of the report card: the grade, ringed in pen, and the figures behind it. */}
+      <section className="grid overflow-hidden rounded-2xl border border-line bg-elev-1 md:grid-cols-[auto_minmax(0,1fr)]">
+        <div className="flex items-center gap-5 border-b border-line p-5 sm:p-8 md:border-b-0 md:border-r">
+          <GradeCircle grade={stats.overallGrade} />
           <div className="min-w-0">
-            <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.16em] text-accent-fg">Your child</p>
-            <h1 className="text-2xl font-semibold tracking-tight text-fg sm:text-[28px]">Academic Performance</h1>
-            <p className="mt-1.5 text-sm text-fg-subtle">Track {studentName}&apos;s marks and grades</p>
+            <p className="text-[13px] text-fg-subtle">{t("mk.kpi.grade")}</p>
+            <p className="font-display text-[24px] font-medium leading-tight tracking-tight text-fg">{t(stats.gradeLabel)}</p>
+            <p className="mt-1 text-xs text-fg-subtle">{examTypeFilter === "ALL" ? t("mk.kpi.acrossAll") : examTypeFilter}</p>
           </div>
-          <div className="flex items-center gap-2">
-            <select
-              value={examTypeFilter}
-              onChange={(e) => setExamTypeFilter(e.target.value)}
-              className="h-10 cursor-pointer appearance-none rounded-lg border border-line-strong bg-surface px-3 text-sm text-fg outline-none focus:border-primary focus:ring-4 focus:ring-primary/10"
-              style={{ backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='var(--fg-subtle)' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")`, backgroundRepeat: "no-repeat", backgroundPosition: "right 10px center", paddingRight: "28px" }}
+        </div>
+        <dl className="grid grid-cols-3 divide-x divide-line">
+          {[
+            { label: t("mk.kpi.overall"), value: `${stats.overallScore}%`, hint: null },
+            { label: t("mk.kpi.obtained"), value: formatMarks(stats.totalMarks), hint: t("mk.kpi.outOf", { n: formatMarks(stats.totalMaxMarks) }) },
+            {
+              label: t("mk.kpi.subjects"),
+              value: String(subjectRows.length),
+              hint: best ? <span className="capitalize">{t("mk.kpi.best", { s: best.subject.toLowerCase() })}</span> : null,
+            },
+          ].map((c) => (
+            <div key={c.label} className="flex min-w-0 flex-col justify-center p-4 sm:p-6">
+              <dt className="truncate text-[13px] text-fg-subtle">{c.label}</dt>
+              <dd className="mt-2 truncate font-display text-[26px] font-medium leading-none tracking-tight text-fg tabular-nums sm:text-[34px]">
+                {c.value}
+              </dd>
+              {c.hint && <dd className="mt-2 truncate text-xs text-fg-subtle">{c.hint}</dd>}
+            </div>
+          ))}
+        </dl>
+      </section>
+
+      <Sheet title={t("mk.subjects")} description={examTypeFilter === "ALL" ? t("mk.subjectsDescAll") : examTypeFilter} bodyClassName="">
+        <ul className="diary-margin divide-y divide-line-subtle">
+          {subjectRows.map((r) => (
+            <li
+              key={r.subject}
+              className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 py-3.5 pl-8 pr-4 sm:grid-cols-[minmax(7rem,14rem)_minmax(0,1fr)_auto] sm:pl-10 sm:pr-6"
             >
-              {examTypeOptions.map((opt) => (
-                <option key={opt} value={opt} className="bg-surface">
-                  {opt === "ALL" ? "All Exams" : opt}
-                </option>
-              ))}
-            </select>
-            <button
-              onClick={handleDownloadReport}
-              disabled={generatingPdf}
-              className="inline-flex h-10 items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-line-strong bg-surface px-4 text-sm font-semibold text-fg transition-colors hover:bg-elev-2 disabled:opacity-55"
-            >
-              {generatingPdf ? (
-                <Loader2 className="w-4 h-4 animate-spin" />
-              ) : (
-                <Download className="w-4 h-4" />
-              )}
-              Download Report
-            </button>
-          </div>
-        </div>
-      </div>
+              <div className="min-w-0">
+                <p className="truncate text-sm font-medium capitalize text-fg">{r.subject.toLowerCase()}</p>
+                <p className="font-mono text-[11px] tabular-nums text-fg-subtle">
+                  {formatMarks(r.marks)}/{formatMarks(r.total)}
+                </p>
+              </div>
+              <div className="flex items-baseline justify-end gap-3 sm:order-last sm:w-28">
+                <span className="text-[13px] tabular-nums text-fg-muted">{r.pct}%</span>
+                <span
+                  className={`w-9 text-right font-display text-[22px] font-medium leading-none ${
+                    r.pct < 40 ? "text-danger" : "text-fg"
+                  }`}
+                >
+                  {r.grade}
+                </span>
+              </div>
+              <Meter pct={r.pct} tone={r.pct < 35 ? "danger" : "primary"} className="col-span-2 sm:col-span-1" />
+            </li>
+          ))}
+        </ul>
+      </Sheet>
 
-      {/* STAT CARDS */}
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-6">
-
-        {/* Overall Score */}
-        <div className="relative rounded-2xl border border-line p-6 hover:border-primary/30 transition">
-          <div className="flex justify-between items-start">
-            <div className="p-3 bg-elev-1 rounded-xl">
-              <TrendingUp className="w-5 h-5 text-primary" />
-            </div>
-            <span className="px-3 py-1 text-xs rounded-lg bg-primary/10 text-primary border border-primary/20 font-semibold">
-              {stats.gradeLabel}
-            </span>
+      {examTypeFilter === "ALL" && examColumns.length > 1 && (
+        <Sheet title={t("mk.examByExam")} description={t("mk.examByExamDesc")} bodyClassName="">
+          <div className="overflow-x-auto">
+            <table className="w-full border-separate border-spacing-0 text-sm" style={{ minWidth: 160 + examColumns.length * 110 }}>
+              <thead>
+                <tr className="bg-well text-xs font-medium text-fg-subtle">
+                  <th className="sticky left-0 z-10 border-b border-line bg-well px-4 py-2.5 text-left sm:px-6">{t("mk.subject")}</th>
+                  {examColumns.map((e) => (
+                    <th key={e} className="border-b border-line px-3 py-2.5 text-right">{e}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {subjectRows.map((r) => (
+                  <tr key={r.subject}>
+                    <td className="sticky left-0 z-10 border-b border-line-subtle bg-elev-1 px-4 py-2.5 font-medium capitalize text-fg sm:px-6">{r.subject.toLowerCase()}</td>
+                    {examColumns.map((e) => {
+                      const cell = examGrid.get(r.subject)?.get(e);
+                      return (
+                        <td key={e} className="border-b border-line-subtle px-3 py-2.5 text-right tabular-nums">
+                          {cell ? (
+                            <>
+                              <span className="font-medium text-fg">{formatMarks(cell.marks)}</span>
+                              <span className="text-fg-subtle">/{formatMarks(cell.total)}</span>
+                            </>
+                          ) : (
+                            <span className="text-fg-faint">—</span>
+                          )}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
-          <div className="mt-6">
-            <p className="text-sm text-fg-muted mb-1">Overall Score</p>
-            <h2 className="text-3xl font-bold">{stats.overallScore}%</h2>
-            <p className="text-sm text-fg-subtle mt-1">
-              {stats.totalMarks > 0 ? "Based on all subjects" : "No marks available"}
-            </p>
-          </div>
-        </div>
-
-        {/* Current Grade */}
-        <div className="relative rounded-2xl border border-line  p-6 hover:border-primary/30 transition">
-          <div className="flex justify-between items-start">
-            <div className="p-3 bg-elev-1 rounded-xl">
-              <Award className="w-5 h-5 text-primary" />
-            </div>
-            <span className="px-3 py-1 text-xs rounded-lg bg-primary/10 text-primary border border-primary/20 font-semibold">
-              Pass
-            </span>
-          </div>
-          <div className="mt-6">
-            <p className="text-sm text-fg-muted mb-1">Current Grade</p>
-            <h2 className="text-3xl font-bold">{stats.overallGrade}</h2>
-            <p className="text-sm text-fg-subtle mt-1">
-              Overall performance
-            </p>
-          </div>
-        </div>
-
-        {/* Total Marks */}
-        <div className="relative rounded-2xl border border-line  p-6 hover:border-primary/30 transition">
-          <div className="flex justify-between items-start">
-            <div className="p-3 bg-elev-1 rounded-xl">
-              <Target className="w-5 h-5 text-primary" />
-            </div>
-            <span className="px-3 py-1 text-xs rounded-lg bg-elev-1 text-fg-muted border border-line font-semibold">
-              Progress
-            </span>
-          </div>
-          <div className="mt-6">
-            <p className="text-sm text-fg-muted mb-1">Total Marks</p>
-            <h2 className="text-3xl font-bold">{stats.totalMarks}/{stats.totalMaxMarks}</h2>
-            <p className="text-sm text-fg-subtle mt-1">
-              Score obtained
-            </p>
-          </div>
-        </div>
-
-      </div>
-      <div>
-        <ProgressReport
-          marks={filteredMarks}
-          studentInfo={studentInfo}
-          examTypeFilter={examTypeFilter}
-          examTypeOptions={examTypeOptions}
-          onExamTypeChange={setExamTypeFilter}
-        />
-      </div>
-      <div>
-        <SubjectPerformance marks={filteredMarks} />
-      </div>
+        </Sheet>
+      )}
 
       <MarksReportTemplate ref={reportRef} data={pdfReportData ?? reportData} />
-    </div>
+    </DiaryPage>
   );
 }

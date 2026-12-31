@@ -49,7 +49,8 @@ export type ParentAnalyticsPayload = {
     };
   };
   performance: {
-    data: Array<{ m: string; v: number; info: string }>;
+    /** `key` is the YYYY-MM month so clients can label it in their own language. */
+    data: Array<{ m: string; v: number; info: string; key?: string }>;
     average: number;
   };
   attendanceAnalysis: {
@@ -140,7 +141,7 @@ export async function computeParentAnalytics(
           total: totalDays,
           absent: absentDays,
           late: lateArrivals,
-          change: "+2.3%",
+          change: "", // not computed — never show a made-up trend
         },
         homework: {
           total: homeworkTotal,
@@ -164,7 +165,7 @@ export async function computeParentAnalytics(
         present: presentDays,
         absent: absentDays,
         late: lateArrivals,
-        change: "+2.3%",
+        change: "", // not computed — never show a made-up trend
       },
       homeworkTasks: [],
       recentUpdates: [],
@@ -212,38 +213,6 @@ export async function computeParentAnalytics(
   lateArrivals = attendances.filter((a) => a.status === "LATE").length;
   attendancePercent = totalDays > 0 ? (presentDays / totalDays) * 100 : 0;
 
-  let monthlyTrends: Array<{ month: string; value: number; present: number; total: number }> = [];
-  {
-    const sixMonthsAgo = new Date();
-    sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 6);
-    const attendanceTrends = await prisma.attendance.findMany({
-      where: { studentId, date: { gte: sixMonthsAgo } },
-      orderBy: { date: "asc" },
-      select: { status: true, date: true },
-    });
-
-    const attendanceByMonth = attendanceTrends.reduce(
-      (acc, a) => {
-        const key = a.date.toISOString().slice(0, 7);
-        if (!acc[key]) acc[key] = { present: 0, total: 0 };
-        acc[key].total += 1;
-        if (a.status === "PRESENT" || a.status === "LATE") acc[key].present += 1;
-        return acc;
-      },
-      {} as Record<string, { present: number; total: number }>
-    );
-
-    monthlyTrends = Object.entries(attendanceByMonth)
-      .sort(([a], [b]) => a.localeCompare(b))
-      .slice(-6)
-      .map(([month, v]) => ({
-        month: new Date(month + "-01").toLocaleDateString("en-US", { month: "short" }),
-        value: v.total > 0 ? Math.round((v.present / v.total) * 100) : 0,
-        present: v.present,
-        total: v.total,
-      }));
-  }
-
   const homeworkTotal = homeworks.length;
   const homeworkSubmitted = homeworks.filter((h) => h.submissions.length > 0).length;
   const homeworkCompletion = homeworkTotal > 0 ? (homeworkSubmitted / homeworkTotal) * 100 : 0;
@@ -271,22 +240,17 @@ export async function computeParentAnalytics(
       m: new Date(month + "-01").toLocaleDateString("en-US", { month: "short" }),
       v: v.total > 0 ? Math.round((v.marks / v.total) * 100) : 0,
       info: `${v.count} exam(s)`,
+      key: month,
     }));
 
-  const finalPerformanceData =
-    performanceData.length > 0
-      ? performanceData
-      : monthlyTrends.map((t) => ({
-          m: t.month,
-          v: t.value,
-          info: `${t.present}/${t.total} days`,
-        }));
+  // Marks trend only. (It used to fall back to attendance figures, which then showed up labelled as
+  // an "academic trend".)
+  const finalPerformanceData = performanceData;
 
   const feePending = student.fee ? student.fee.remainingFee : 0;
   const feeTotal = student.fee ? student.fee.finalFee : 0;
-  const feeDueDate = student.fee
-    ? new Date(new Date().getFullYear(), 0, 31).toISOString().slice(0, 10)
-    : null;
+  // No real due date is stored on the fee record; don't invent one.
+  const feeDueDate: string | null = null;
 
   const upcomingHomeworks = homeworks
     .filter((h) => !h.submissions.length && h.dueDate)
@@ -370,7 +334,7 @@ export async function computeParentAnalytics(
         total: totalDays,
         absent: absentDays,
         late: lateArrivals,
-        change: "+2.3%",
+        change: "", // not computed — never show a made-up trend
       },
       homework: {
         total: homeworkTotal,
@@ -402,7 +366,7 @@ export async function computeParentAnalytics(
       present: presentDays,
       absent: absentDays,
       late: lateArrivals,
-      change: "+2.3%",
+      change: "", // not computed — never show a made-up trend
     },
     homeworkTasks: upcomingHomeworks,
     recentUpdates,

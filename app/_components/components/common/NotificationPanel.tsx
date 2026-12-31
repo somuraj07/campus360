@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { X, Loader2 } from "lucide-react";
+import { DeviceNotificationsToggle } from "./DeviceNotificationsToggle";
 import {
   fetchNotifications,
   markAllNotificationsRead,
@@ -160,25 +161,29 @@ export default function NotificationPanel({ onClose, parentPortal, onSnapshot }:
       />
 
       {/* Panel - glassmorphism, 60% width on mobile, full height */}
-      <aside className="relative w-[60%] min-w-[280px] sm:w-[420px] h-full flex flex-col
-        bg-elev-2 border-l border-line-strong shadow-card">
+      <aside className="relative flex h-full w-full flex-col border-l border-line bg-canvas shadow-pop sm:w-[420px]">
 
         {/* Header - glass */}
-        <div className="flex items-center justify-between p-5
-          bg-elev-1 border-b border-line">
+        <div className="flex items-center justify-between border-b border-line bg-surface px-5 py-4">
           <div>
-            <h2 className="text-lg font-semibold text-fg">Notifications</h2>
-            <p className="text-sm text-fg-muted mt-0.5">
+            <h2 className="text-[15px] font-semibold text-fg">Notifications</h2>
+            <p className="mt-0.5 text-xs text-fg-subtle">
               {unreadCount > 0 ? `${unreadCount} unread` : "All caught up"}
             </p>
           </div>
 
           <button
+            type="button"
             onClick={onClose}
-            className="p-2 rounded-lg bg-elev-1 hover:bg-elev-3 border border-line transition"
+            aria-label="Close notifications"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-fg-subtle transition hover:bg-elev-2 hover:text-fg"
           >
-            <X className="w-5 h-5 text-fg" />
+            <X className="h-5 w-5" />
           </button>
+        </div>
+
+        <div className="border-b border-line bg-surface px-5 py-3">
+          <DeviceNotificationsToggle />
         </div>
 
         {/* List */}

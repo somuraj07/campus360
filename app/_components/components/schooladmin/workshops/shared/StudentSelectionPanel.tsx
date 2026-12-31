@@ -31,7 +31,7 @@ export function StudentSelectionPanel({
   return (
     <>
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
-        <span className="text-xs font-bold text-fg-subtle uppercase tracking-wider">
+        <span className="text-sm font-semibold text-fg">
           4. Select Students ({selectedCount} selected)
         </span>
         <div className="flex flex-wrap gap-2">
@@ -125,7 +125,7 @@ export function StudentSelectionPanel({
               type="button"
               onClick={onAssign}
               disabled={!canAssign}
-              className="inline-flex items-center justify-center gap-2 rounded-full bg-primary px-6 py-3 text-sm font-semibold text-on-primary shadow-card  hover:bg-primary-hover transition disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-primary-hover w-full sm:w-auto"
+              className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-primary px-5 text-sm font-semibold text-on-primary shadow-sm transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-55 sm:w-auto"
             >
               {assigning ? (
                 <>

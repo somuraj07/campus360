@@ -1,7 +1,6 @@
 "use client";
 
-import { useEffect, useState, useRef } from "react";
-import { useSearchParams } from "next/navigation";
+import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { CheckCircle, Users } from "lucide-react";
 import { useSession } from "next-auth/react";
@@ -36,8 +35,6 @@ interface FeeStats {
 
 export default function Page() {
   const { data: session, status } = useSession();
-  const searchParams = useSearchParams();
-  const verifiedRef = useRef(false);
   const [fee, setFee] = useState<StudentFee | null>(null);
   const [loading, setLoading] = useState(true);
   const [adminFees, setAdminFees] = useState<FeeWithStudent[]>([]);
@@ -91,52 +88,6 @@ export default function Page() {
       setLoading(false);
     }
   };
-
-  // Handle HyperPG return: verify from URL params (if PG adds them) or from cookie (return_url has no query params)
-  useEffect(() => {
-    if (status !== "authenticated" || !session?.user || verifiedRef.current) return;
-    const success = searchParams.get("success");
-    const amount = searchParams.get("amount");
-    const orderId = searchParams.get("order_id");
-    let orderIdToVerify = orderId;
-    let amountToVerify = amount ? parseFloat(amount) : NaN;
-    if ((success !== "1" || !orderIdToVerify || !amount) && typeof document !== "undefined") {
-      const match = document.cookie.match(/hyperpg_pending=([^;]+)/);
-      if (match) {
-        try {
-          const [oid, amt] = decodeURIComponent(match[1]).split("|");
-          if (oid && amt) {
-            orderIdToVerify = oid;
-            amountToVerify = parseFloat(amt);
-            document.cookie = "hyperpg_pending=; path=/; max-age=0";
-          }
-        } catch {}
-      }
-    }
-    if (orderIdToVerify && !isNaN(amountToVerify) && amountToVerify > 0) {
-      verifiedRef.current = true;
-      fetch("/api/payment/verify", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          gateway: "HYPERPG",
-          order_id: orderIdToVerify,
-          amount: amountToVerify,
-        }),
-      })
-        .then(async (res) => {
-          const data = await res.json();
-          if (data.fee) setFee(data.fee);
-          if (session?.user?.role === "STUDENT") fetchFee();
-          if (!res.ok && data.message) alert(data.message);
-          window.history.replaceState({}, "", "/payments");
-        })
-        .catch((e) => {
-          console.error(e);
-          alert("Verification failed. Your payment may still have gone through; check fee status.");
-        });
-    }
-  }, [status, session?.user, searchParams]);
 
   useEffect(() => {
     if (status !== "authenticated") return;

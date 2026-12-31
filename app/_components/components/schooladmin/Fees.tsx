@@ -14,7 +14,8 @@ import ExtraFeesList from "./fees/ExtraFeesList";
 import FeeStructureConfig from "./fees/FeeStructureConfig";
 import FeeRecordsTable from "./fees/FeeRecordsTable";
 import FeeTransactionsList from "./fees/FeeTransactionsList";
-import FeesSectionNav, { feesSectionMeta } from "./fees/FeesSectionNav";
+import FeesSectionNav, { feesSectionHref, feesSectionMeta } from "./fees/FeesSectionNav";
+import { Banknote, ClipboardList } from "lucide-react";
 import PettyCashSection from "./fees/PettyCashSection";
 import ReceiptLookup from "./fees/ReceiptLookup";
 import BulkFeeEdit from "./fees/BulkFeeEdit";
@@ -181,6 +182,7 @@ export default function FeesTab({ section }: FeesTabProps) {
   const extraFeesList = extraFees ?? [];
 
   const sectionMeta = feesSectionMeta(pathname);
+  const isOverview = section === undefined || section === "overview";
 
   return (
     <SaPage>
@@ -188,6 +190,28 @@ export default function FeesTab({ section }: FeesTabProps) {
           eyebrow="Finance"
           title={sectionMeta.title}
           description={sectionMeta.description}
+          actions={
+            isOverview ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => router.push(feesSectionHref("fees-records"))}
+                  className={btnClass("secondary")}
+                >
+                  <ClipboardList size={16} />
+                  Fee records
+                </button>
+                <button
+                  type="button"
+                  onClick={() => router.push(feesSectionHref("offline-payment"))}
+                  className={btnClass("primary")}
+                >
+                  <Banknote size={16} />
+                  Record payment
+                </button>
+              </>
+            ) : undefined
+          }
         />
 
         <FeesSectionNav schoolId={schoolId} />
@@ -223,7 +247,7 @@ export default function FeesTab({ section }: FeesTabProps) {
                 ? "grid grid-cols-1 gap-4 xl:grid-cols-2 xl:gap-6"
                 : section === "add-extra-fees"
                   ? "mx-auto w-full max-w-6xl"
-                  : "mx-auto w-full max-w-3xl"
+                  : "w-full"
             }
           >
             {(section === undefined || section === "offline-payment") && (

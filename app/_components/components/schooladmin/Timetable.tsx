@@ -1,10 +1,8 @@
 "use client";
 
-import { SaPage, SaPageHeader, Panel, Field, SelectInput, Alert } from "../common/ui";
-import { CalendarDays } from "lucide-react";
+import { SaPage, SaPageHeader, SelectInput, Alert } from "../common/ui";
 import TimellyLoader from "../common/TimellyLoader";
-import TimetableGrid from "../timetable/TimetableGrid";
-import { useTimetableState, TimetableEntriesGrid, classLabel, DAYS } from "./shared/timetable";
+import { useTimetableState, TimetableEntriesGrid, TimetableWeekOverview, classLabel, DAYS } from "./shared/timetable";
 
 export default function SchoolAdminTimetableTab() {
   const {
@@ -44,54 +42,59 @@ export default function SchoolAdminTimetableTab() {
       <SaPageHeader
         eyebrow="Academics"
         title="Timetable"
-        description="Select a class, choose a day, then customize that day's periods and breaks in the grid."
-      />
-
-      <Panel
-        title="Class & Day"
-        description={`Choose the day you want to customize for ${classLabel(selectedClass)}.`}
-        icon={CalendarDays}
+        description="Pick a class and a day, then set its periods and breaks."
         actions={
-          <Field label="Class" className="w-full sm:w-64">
-            <SelectInput value={selectedClassId} onChange={(event) => setSelectedClassId(event.target.value)}>
+          <div className="w-full sm:w-64">
+            <SelectInput
+              value={selectedClassId}
+              onChange={(event) => setSelectedClassId(event.target.value)}
+              aria-label="Class"
+            >
               {classes.map((classRow) => (
                 <option key={classRow.id} value={classRow.id}>
                   {classLabel(classRow)}
                 </option>
               ))}
             </SelectInput>
-          </Field>
+          </div>
         }
+      />
+
+      <nav
+        role="tablist"
+        aria-label="Day"
+        className="sticky top-0 z-20 -mx-1 flex gap-1 overflow-x-auto border-b border-line bg-canvas/95 px-1 backdrop-blur supports-[backdrop-filter]:bg-canvas/80"
       >
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
-          {DAYS.map((day) => {
-            const count = entryCountByDay.get(day.value) ?? 0;
-            const isActive = selectedDay === day.value;
-            return (
-              <button
-                key={day.value}
-                type="button"
-                aria-pressed={isActive}
-                onClick={() => setSelectedDay(day.value)}
-                className={`rounded-xl border px-4 py-3 text-left transition ${
-                  isActive
-                    ? "border-primary bg-primary text-on-primary shadow-sm"
-                    : "border-line bg-surface text-fg hover:bg-elev-2"
+        {DAYS.map((day) => {
+          const count = entryCountByDay.get(day.value) ?? 0;
+          const active = selectedDay === day.value;
+          return (
+            <button
+              key={day.value}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => setSelectedDay(day.value)}
+              className={`-mb-px inline-flex shrink-0 items-center gap-2 border-b-2 px-3 py-3 text-sm font-medium transition-colors ${
+                active ? "border-primary text-fg" : "border-transparent text-fg-subtle hover:border-line-strong hover:text-fg"
+              }`}
+            >
+              {day.label}
+              <span
+                className={`rounded-full px-1.5 py-px text-[11px] font-semibold tabular-nums ${
+                  active ? "bg-primary/10 text-primary" : count ? "bg-elev-2 text-fg-subtle" : "text-fg-faint"
                 }`}
               >
-                <span className="block text-sm font-semibold">{day.label}</span>
-                <span className={`text-xs ${isActive ? "text-on-primary/80" : "text-fg-subtle"}`}>
-                  {count} period{count === 1 ? "" : "s"}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      </Panel>
+                {count}
+              </span>
+            </button>
+          );
+        })}
+      </nav>
 
       {error ? <Alert tone="error">{error}</Alert> : null}
       {success ? <Alert tone="success">{success}</Alert> : null}
-      {loadingTimetable ? <Alert tone="info">Loading selected class timetable...</Alert> : null}
+      {loadingTimetable ? <Alert tone="info">Loading {classLabel(selectedClass)}&apos;s timetable…</Alert> : null}
 
       <TimetableEntriesGrid
         selectedDayLabel={selectedDayLabel}
@@ -106,7 +109,7 @@ export default function SchoolAdminTimetableTab() {
         onSave={() => void handleSave()}
       />
 
-      <TimetableGrid timetable={previewTimetable} emptyMessage="Add valid rows to preview the timetable." />
+      <TimetableWeekOverview timetable={previewTimetable} selectedDay={selectedDay} onSelectDay={setSelectedDay} />
     </SaPage>
   );
 }

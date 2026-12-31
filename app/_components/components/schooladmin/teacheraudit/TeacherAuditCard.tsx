@@ -1,13 +1,7 @@
 "use client";
 
-import {
-  ThumbsUp,
-  ThumbsDown,
-  ChevronDown,
-  ChevronUp,
-  Award,
-  Save
-} from "lucide-react";
+import { ChevronDown, Save, ThumbsDown, ThumbsUp } from "lucide-react";
+import { InitialsAvatar, btnClass, fieldClass, fieldLabelClass } from "../../common/ui";
 import type { TeacherRow, AuditRecord } from "./types";
 import PerformanceHistory from "./PerformanceHistory";
 
@@ -64,253 +58,189 @@ export default function TeacherAuditCard({
   onOpenAddBad,
   onToggleHistory,
   onSaveRecord,
+  onCloseAddForm,
 }: TeacherAuditCardProps) {
-
-  // If the add form is open for this teacher, add the pending scoreImpact
-const displayScore = Math.max(0, Math.min(100, teacher.performanceScore));
-  const isScoreMaxed =
-    (addFormMode === "good" && displayScore >= 100) ||
-    (addFormMode === "bad" && displayScore <= 0);
-
-  const categories = [
-    "Teaching Method",
-    "Punctuality",
-    "Student Engagement",
-    "Innovation",
-    "Extra Curricular",
-    "Results",
-  ];
-
+  const score = Math.max(0, Math.min(100, teacher.performanceScore));
+  const good = addFormMode === "good";
+  const isScoreMaxed = (good && score >= 100) || (!good && score <= 0);
   const isFormReady = Boolean(category || customCategory.trim().length > 0);
+  const impact = Math.abs(scoreImpact);
+  const projected = Math.max(0, Math.min(100, score + (good ? impact : -impact)));
 
-  const getScoreColor = (s: number) => {
-    if (s >= 90) return "bg-green-500 shadow-[0_0_10px_rgba(34,197,94,0.6)]";
-    if (s >= 70) return "bg-primary ";
-    if (s < 50) return "bg-yellow-400 shadow-[0_0_10px_rgba(250,204,21,0.6)]";
-    return "bg-primary ";
-  };
-
-  const barStyle = getScoreColor(displayScore);
+  const scoreTone =
+    score >= 90
+      ? { text: "text-emerald-700 dark:text-emerald-400", bar: "bg-emerald-500" }
+      : score < 50
+        ? { text: "text-amber-700 dark:text-amber-400", bar: "bg-amber-500" }
+        : { text: "text-fg", bar: "bg-primary" };
 
   return (
-    <div className="px-1 md:px-0 w-full">
-      <div className="max-w-full mx-auto rounded-2xl border border-line shadow-card overflow-hidden bg-elev-1 ">
-        
-        {/* MAIN CARD HEADER */}
-        {/* Changed lg: gap to xl: gap to give iPad Pro more breathing room */}
-        <div className="px-4 py-6 sm:px-8 sm:py-6 border-b border-line">
-          <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-6 xl:gap-8">
+    <li className={isAddFormOpen || isHistoryOpen ? "bg-elev-2/40" : undefined}>
+      <div className="flex flex-col gap-3 px-5 py-4 lg:flex-row lg:items-center">
+        <div className="flex min-w-0 flex-1 items-center gap-3">
+          <InitialsAvatar name={teacher.name || "?"} src={teacher.photoUrl} />
+          <div className="min-w-0">
+            <p className="truncate text-sm font-semibold text-fg">{teacher.name ?? "—"}</p>
+            <p className="truncate text-xs text-fg-subtle">
+              {teacher.subject || "No subject"}
+              {teacher.teacherId ? <span className="font-mono"> · {teacher.teacherId}</span> : null}
+            </p>
+          </div>
+        </div>
 
-            {/* LEFT SECTION: Profile & Name */}
-            <div className="flex items-center gap-4 min-w-0">
-              <div className="relative flex-shrink-0">
-                <div className="w-16 h-16 xl:w-20 xl:h-20 rounded-2xl overflow-hidden border-2 border-line shadow-card">
-                  {teacher.photoUrl ? (
-                    <img
-                      src={teacher.photoUrl}
-                      alt={teacher.name || "Teacher"}
-                      className="w-full h-full object-cover"
-                    />
-                  ) : (
-                    <div className="w-full h-full flex items-center justify-center bg-elev-2 text-fg-muted text-xl xl:text-2xl font-bold">
-                      {teacher.name?.charAt(0) || "?"}
-                    </div>
-                  )}
-                </div>
-                <div className="absolute -bottom-1 -right-1 xl:-bottom-2 xl:-right-2 w-6 h-6 xl:w-7 xl:h-7 rounded-full bg-surface border border-line-strong flex items-center justify-center shadow-pop">
-                  <Award className="w-3.5 h-3.5 xl:w-4 xl:h-4 text-yellow-700 dark:text-yellow-400" />
-                </div>
-              </div>
+        <div className="flex items-center gap-3 lg:w-56" title={`Performance score ${score}/100`}>
+          <span className={`w-9 text-right text-lg font-semibold tabular-nums ${scoreTone.text}`}>{score}</span>
+          <div className="flex-1">
+            <span className="block h-1.5 overflow-hidden rounded-full bg-elev-3">
+              <span className={`block h-full rounded-full transition-all duration-500 ${scoreTone.bar}`} style={{ width: `${score}%` }} />
+            </span>
+            <span className="mt-1 block text-[11px] text-fg-subtle">
+              {teacher.recordCount} record{teacher.recordCount === 1 ? "" : "s"}
+            </span>
+          </div>
+        </div>
 
-              <div className="min-w-0">
-                <h3 className="text-lg xl:text-xl font-bold text-fg tracking-tight truncate">
-                  {teacher.name ?? "-"}
-                </h3>
-                <p className="text-xs xl:text-sm text-fg-subtle font-medium truncate">
-                  {teacher.subject ?? "-"}
-                </p>
-                <p className="text-[10px] xl:text-xs text-fg-faint font-mono mt-0.5 truncate uppercase">
-                  ID: {teacher.teacherId ?? "-"}
-                </p>
-              </div>
-            </div>
+        <div className="flex gap-1.5 lg:justify-end">
+          <button
+            type="button"
+            onClick={onOpenAddGood}
+            aria-pressed={isAddFormOpen && good}
+            className={`${btnClass(isAddFormOpen && good ? "primary" : "secondary", "sm")} flex-1 lg:flex-none`}
+          >
+            <ThumbsUp size={14} />
+            Good
+          </button>
+          <button
+            type="button"
+            onClick={onOpenAddBad}
+            aria-pressed={isAddFormOpen && !good}
+            className={`${btnClass(isAddFormOpen && !good ? "danger" : "secondary", "sm")} flex-1 lg:flex-none`}
+          >
+            <ThumbsDown size={14} />
+            Concern
+          </button>
+          <button
+            type="button"
+            onClick={onToggleHistory}
+            aria-expanded={isHistoryOpen}
+            className={`${btnClass("ghost", "sm")} flex-1 lg:flex-none`}
+          >
+            History
+            <ChevronDown size={14} className={`transition-transform ${isHistoryOpen ? "rotate-180" : ""}`} />
+          </button>
+        </div>
+      </div>
 
-            {/* RIGHT SECTION: Score & Actions */}
-            <div className="flex flex-col xl:flex-row items-stretch xl:items-center gap-6 xl:gap-8">
-              
-              {/* SCORE SECTION */}
-              <div className="flex items-center gap-4 w-full xl:w-auto">
-                <div className="h-12 w-12 xl:h-14 xl:w-14 flex-shrink-0 rounded-xl xl:rounded-2xl bg-elev-1 border border-line flex items-center justify-center">
-                  <span className={`text-lg xl:text-xl font-bold transition-colors duration-500 ${
-                    displayScore >= 90 ? "text-green-600 dark:text-green-500" : 
-                    displayScore >= 70 ? "text-primary" : 
-                    displayScore < 50 ? "text-yellow-700 dark:text-yellow-400" : "text-primary"
-                  }`}>
-                    {displayScore}
-                  </span>
-                </div>
-                
-                <div className="flex-1 xl:w-[180px]">
-                  <p className="text-[10px] text-fg lowercase tracking-widest mb-1">
-                    Performance Score
-                  </p>
-                  <div className="h-2 rounded-full bg-elev-2 overflow-hidden">
-                    <div
-                      className={`h-full rounded-full transition-all duration-700 ease-in-out ${barStyle}`}
-                      style={{ width: `${displayScore}%` }}
-                    />
-                  </div>
-                  <div className="flex justify-between items-center mt-1">
-                    <p className="text-[10px] text-fg-subtle font-bold">{displayScore}/100</p>
-                  </div>
-                </div>
-              </div>
+      {isAddFormOpen && (
+        <form
+          className="mx-5 mb-4 space-y-4 rounded-xl border border-line bg-surface p-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (isFormReady && !saving) onSaveRecord();
+          }}
+        >
+          <p className={`flex items-center gap-2 text-sm font-semibold ${good ? "text-emerald-700 dark:text-emerald-400" : "text-red-700 dark:text-red-400"}`}>
+            {good ? <ThumbsUp size={15} /> : <ThumbsDown size={15} />}
+            {good ? "Recognise" : "Record a concern for"} {teacher.name?.split(" ")[0] ?? "this teacher"}
+          </p>
 
-              {/* ACTION BUTTONS */}
-              {/* Using xl: to ensure these stack on iPad Pro portrait but row on desktop */}
-              <div className="flex flex-row flex-nowrap xl:flex-row gap-2 sm:gap-3 w-full xl:w-auto overflow-x-auto pb-2 xl:pb-0 scrollbar-hide">
-                <button
-                  onClick={onOpenAddGood}
-                  className={`h-14 xl:h-16 px-3 xl:px-6 rounded-xl flex items-center justify-center gap-2 text-[10px] xl:text-sm font-bold transition-all flex-1 xl:flex-none whitespace-nowrap ${
-                    isAddFormOpen && addFormMode === "good"
-                      ? "bg-primary text-on-primary "
-                      : "bg-elev-2 border border-line-strong text-fg hover:bg-elev-3"
-                  }`}
-                >
-                  <ThumbsUp size={14} className="xl:w-4 xl:h-4" /> <span>Add Good</span>
-                </button>
-
-                <button
-                  onClick={onOpenAddBad}
-                  className={`h-14 xl:h-16 px-3 xl:px-6 rounded-xl flex items-center justify-center gap-2 text-[10px] xl:text-sm font-bold transition-all flex-1 xl:flex-none whitespace-nowrap ${
-                    isAddFormOpen && addFormMode === "bad"
-                      ? "bg-red-500 text-white shadow-[0_0_15px_rgba(239,68,68,0.4)]"
-                      : "bg-elev-2 border border-line-strong text-fg hover:bg-elev-3"
-                  }`}
-                >
-                  <ThumbsDown size={14} className="xl:w-4 xl:h-4" /> <span>Add Bad</span>
-                </button>
-
-                <button
-                  onClick={onToggleHistory}
-                  className="h-14 xl:h-16 px-3 xl:px-6 rounded-xl bg-elev-2 border border-line-strong text-fg flex items-center justify-center gap-2 font-bold flex-1 xl:flex-none hover:bg-elev-3 transition-all whitespace-nowrap"
-                >
-                  <span className="text-[10px] xl:text-sm">View All</span>
-                  {isHistoryOpen ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-                </button>
-              </div>
+          <div>
+            <span className={fieldLabelClass}>Category</span>
+            <div className="flex flex-wrap gap-1.5">
+              {categories.map((c) => {
+                const enumValue = CATEGORY_MAP[c];
+                const isSelected = category === enumValue;
+                return (
+                  <button
+                    key={c}
+                    type="button"
+                    aria-pressed={isSelected}
+                    onClick={() => {
+                      onCategoryChange(enumValue);
+                      onCustomCategoryChange("");
+                    }}
+                    className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+                      isSelected
+                        ? good
+                          ? "border-primary bg-primary text-on-primary"
+                          : "border-red-600 bg-red-600 text-white"
+                        : "border-line-strong text-fg-muted hover:bg-elev-2 hover:text-fg"
+                    }`}
+                  >
+                    {c}
+                  </button>
+                );
+              })}
             </div>
           </div>
 
-          {/* ADD FORM SECTION */}
-          {isAddFormOpen && (
-            <div className="mt-6 rounded-2xl bg-elev-1 border border-line px-3 py-6 xl:p-9 ">
-              <div className="grid grid-cols-1 xl:grid-cols-3 gap-8">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <label className="block">
+              <span className={fieldLabelClass}>Or a custom category</span>
+              <input
+                value={customCategory || CATEGORY_LABEL_FROM_ENUM(category)}
+                onChange={(e) => {
+                  onCustomCategoryChange(e.target.value);
+                  onCategoryChange("");
+                }}
+                placeholder="e.g. Parent feedback"
+                className={fieldClass}
+              />
+            </label>
+            <label className="block">
+              <span className={fieldLabelClass}>
+                Details <span className="font-normal text-fg-subtle">(optional)</span>
+              </span>
+              <input value={description} onChange={(e) => onDescriptionChange(e.target.value)} placeholder="What happened?" className={fieldClass} />
+            </label>
+          </div>
 
-                {/* LEFT: Category Selection */}
-                <div className="space-y-4">
-                  <h4 className={`text-xs xl:text-sm font-semibold flex items-center gap-2 uppercase tracking-wider ${
-                    addFormMode === "good" ? "text-primary" : "text-red-700 dark:text-red-400"
-                  }`}>
-                    {addFormMode === "good" ? <ThumbsUp size={16} /> : <ThumbsDown size={16} />}
-                    ADD {addFormMode === "good" ? "POSITIVE" : "NEGATIVE"} RECORD
-                  </h4>
-
-                  <div className="flex flex-wrap gap-2">
-                    {categories.map((c) => {
-                      const enumValue = CATEGORY_MAP[c];
-                      const isSelected = category === enumValue;
-                      return (
-                        <button
-                          key={c}
-                          onClick={() => { onCategoryChange(enumValue); onCustomCategoryChange(""); }}
-                          className={`px-3 py-1.5 rounded-full text-[10px] xl:text-xs border transition-all ${
-                            isSelected
-                              ? addFormMode === "good" ? "bg-primary text-on-primary border-primary" : "bg-red-500 text-white border-red-500"
-                              : "border-line-strong text-fg-muted hover:bg-elev-3"
-                          }`}
-                        >
-                          {c}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* RIGHT: Input Fields */}
-                <div className="xl:col-span-2 space-y-5">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div className="space-y-1.5">
-                      <label className="text-[11px] text-fg-subtle font-medium ml-1">Category</label>
-                      <input
-                        value={customCategory || CATEGORY_LABEL_FROM_ENUM(category)}
-                        onChange={(e) => { onCustomCategoryChange(e.target.value); onCategoryChange(""); }}
-                        placeholder="Category..."
-                        className="w-full h-11 rounded-xl bg-well px-4 text-sm text-fg border border-line-strong focus:outline-none focus:ring-1 focus:ring-line-strong transition"
-                      />
-                    </div>
-
-                    <div className="space-y-1.5">
-                      <label className="text-[11px] text-fg-subtle font-medium ml-1">Details (Optional)</label>
-                      <input
-                        value={description}
-                        onChange={(e) => onDescriptionChange(e.target.value)}
-                        placeholder="Description..."
-                        className="w-full h-11 rounded-xl bg-well px-4 text-sm text-fg border border-line-strong focus:outline-none focus:ring-1 focus:ring-line-strong transition"
-                      />
-                    </div>
-                  </div>
-
-                  {/* SLIDER */}
-                  <div className="space-y-3 pt-1">
-                    <div className="flex justify-between items-center">
-                      <label className="text-[11px] text-fg-subtle font-medium ml-1">Score Impact</label>
-                      <span className={`text-base font-bold ${addFormMode === "good" ? "text-primary" : "text-red-600 dark:text-red-500"}`}>
-                        {addFormMode === "good" ? "+" : "-"}{Math.abs(scoreImpact)}
-                      </span>
-                    </div>
-                    <div className="relative flex items-center h-2">
-                      <input
-                        type="range" min={0} max={50} step={5}
-                        disabled={isScoreMaxed}
-                        value={Math.abs(scoreImpact)}
-                        onChange={(e) => onScoreImpactChange(addFormMode === "good" ? Number(e.target.value) : -Number(e.target.value))}
-                        style={{
-                          background: `linear-gradient(to right, ${addFormMode === "good" ? "#0EA5E9" : "#ef4444"} 0%, ${addFormMode === "good" ? "#0EA5E9" : "#ef4444"} ${(Math.abs(scoreImpact) / 50) * 100}%, var(--line) ${(Math.abs(scoreImpact) / 50) * 100}%, var(--line) 100%)`,
-                        }}
-                        className="w-full h-1.5 rounded-lg appearance-none cursor-pointer accent-fg"
-                      />
-                    </div>
-                  </div>
-
-                  {/* SAVE BUTTON */}
-                  <div className="flex justify-end pt-2">
-                    <button
-                      type="button"
-                      disabled={saving || !isFormReady}
-                      onClick={onSaveRecord}
-                      className={`w-full xl:w-auto h-12 px-10 rounded-2xl flex items-center justify-center gap-2 font-bold transition-all ${
-                        isFormReady
-                          ? "bg-primary text-on-primary hover:scale-[1.02] active:scale-[0.98]"
-                          : "bg-elev-2 text-fg-faint"
-                      }`}
-                    >
-                      <Save size={18} />
-                      <span>{saving ? "Saving..." : "Save Record"}</span>
-                    </button>
-                  </div>
-                </div>
-              </div>
+          <div>
+            <div className="mb-1.5 flex items-baseline justify-between">
+              <span className="text-[13px] font-medium text-fg">Score impact</span>
+              <span className="text-xs text-fg-subtle tabular-nums">
+                <span className={`text-sm font-semibold ${good ? "text-emerald-700 dark:text-emerald-400" : "text-red-700 dark:text-red-400"}`}>
+                  {good ? "+" : "−"}
+                  {impact}
+                </span>{" "}
+                · {score} → {projected}
+              </span>
             </div>
-          )}
+            <input
+              type="range"
+              min={0}
+              max={50}
+              step={5}
+              disabled={isScoreMaxed}
+              value={impact}
+              onChange={(e) => onScoreImpactChange(good ? Number(e.target.value) : -Number(e.target.value))}
+              aria-label="Score impact"
+              className={`w-full ${good ? "accent-primary" : "accent-red-600"}`}
+            />
+            {isScoreMaxed ? (
+              <p className="mt-1 text-xs text-fg-subtle">Score is already at {good ? "100" : "0"} — this record won&apos;t change it.</p>
+            ) : null}
+          </div>
 
-          {isHistoryOpen && (
-            <div className="mt-4 overflow-x-auto">
-              <PerformanceHistory records={records} />
-            </div>
-          )}
+          <div className="flex justify-end gap-2 border-t border-line pt-3">
+            <button type="button" onClick={onCloseAddForm} className={btnClass("ghost")}>
+              Cancel
+            </button>
+            <button type="submit" disabled={saving || !isFormReady} className={btnClass(good ? "primary" : "danger")}>
+              <Save size={16} />
+              {saving ? "Saving…" : "Save record"}
+            </button>
+          </div>
+        </form>
+      )}
+
+      {isHistoryOpen && (
+        <div className="px-5 pb-4">
+          <PerformanceHistory records={records} />
         </div>
-      </div>
-    </div>
+      )}
+    </li>
   );
 }
+
+const categories = Object.keys(CATEGORY_MAP);

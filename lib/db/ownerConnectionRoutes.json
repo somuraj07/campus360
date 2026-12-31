@@ -1,4 +1,7 @@
 [
+  "app/api/billing/checkout/[id]/route.ts",
+  "app/api/billing/checkout/route.ts",
+  "app/api/billing/status/route.ts",
   "app/api/certificates/list/route.ts",
   "app/api/certificates/requests/list/route.ts",
   "app/api/chairman/me/route.ts",
@@ -13,6 +16,7 @@
   "app/api/homework/[id]/submissions/route.ts",
   "app/api/homework/list/route.ts",
   "app/api/newsfeed/list/route.ts",
+  "app/api/notifications/push/route.ts",
   "app/api/parent/subscription/history/route.ts",
   "app/api/parent/subscription/status/route.ts",
   "app/api/payment/receipt/route.ts",
@@ -26,13 +30,19 @@
   "app/api/superadmin/chairmen/create/route.ts",
   "app/api/superadmin/chairmen/route.ts",
   "app/api/superadmin/dashboard/route.ts",
+  "app/api/superadmin/schools/[id]/access/route.ts",
   "app/api/superadmin/schools/[id]/active/route.ts",
   "app/api/superadmin/schools/[id]/route.ts",
   "app/api/superadmin/schools/[id]/subscription/route.ts",
+  "app/api/superadmin/schools/[id]/theme/route.ts",
   "app/api/superadmin/schools/create/route.ts",
   "app/api/superadmin/schools/route.ts",
+  "app/api/superadmin/trials/[id]/route.ts",
+  "app/api/superadmin/trials/route.ts",
   "app/api/tc/list/route.ts",
   "app/api/teacher-audit/teachers/route.ts",
   "app/api/teacher/[id]/route.ts",
-  "app/api/teacher/list/route.ts"
+  "app/api/teacher/list/route.ts",
+  "app/api/trial/activate/route.ts",
+  "app/api/trial/request/route.ts"
 ]

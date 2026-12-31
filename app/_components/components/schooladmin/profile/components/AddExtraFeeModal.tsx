@@ -81,7 +81,7 @@ export const AddExtraFeeModal = ({ studentId, onClose, onSuccess }: Props) => {
                   type="text"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  className="w-full bg-well border-line border text-fg rounded-xl pl-10 pr-4 py-2.5 outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all placeholder:text-fg-faint"
+                  className="w-full bg-well border-line border text-fg rounded-xl pl-10 pr-4 py-2.5 outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all placeholder:text-fg-faint"
                   placeholder="e.g. Late Payment Fine"
                   required
                 />
@@ -100,7 +100,7 @@ export const AddExtraFeeModal = ({ studentId, onClose, onSuccess }: Props) => {
                   min="0"
                   value={amount}
                   onChange={(e) => setAmount(e.target.value)}
-                  className="w-full bg-well border-line border text-fg rounded-xl pl-10 pr-4 py-2.5 outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all placeholder:text-fg-faint"
+                  className="w-full bg-well border-line border text-fg rounded-xl pl-10 pr-4 py-2.5 outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all placeholder:text-fg-faint"
                   placeholder="e.g. 500"
                   required
                 />
@@ -133,7 +133,7 @@ export const AddExtraFeeModal = ({ studentId, onClose, onSuccess }: Props) => {
               </button>
               <button
                 type="submit"
-                className="flex-1 py-3 px-4 rounded-xl font-semibold text-white bg-blue-500 hover:bg-blue-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                className="flex-1 py-3 px-4 rounded-xl font-semibold text-on-primary bg-primary hover:bg-primary-hover transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                 disabled={loading}
               >
                 {loading ? "Adding..." : "Add Fee"}

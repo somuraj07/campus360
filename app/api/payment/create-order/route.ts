@@ -16,13 +16,7 @@ import {
 import { isStudentRte, isTuitionNamedExtraFee } from "@/lib/students/studentRte";
 import { logger } from "@/lib/logger";
 import { toClientErrorMessage } from "@/lib/errors/errorInfo";
-
-const hyperpgBaseUrl = process.env.HYPERPG_BASE_URL || "https://sandbox.hyperpg.in";
-const globalHyperpgMerchantId = process.env.HYPERPG_MERCHANT_ID;
-const globalHyperpgApiKey = process.env.HYPERPG_API_KEY;
-const hyperpgClientId = process.env.HYPERPG_CLIENT_ID || "test";
-// JusPay/HyperPG Session API: Basic Base64(apiKey + ":") + mandatory x-merchantid header
-const hyperpgAuthStyle = process.env.HYPERPG_AUTH_STYLE || "api_key";
+import { getSchoolUpi } from "@/lib/payments/upi/client";
 
 const feeSelectionHeadSchema = z.union([
   z.object({ headType: z.literal("BASE_COMPONENT"), componentIndex: z.number() }),
@@ -36,7 +30,7 @@ const createOrderBodySchema = z.object({
   fee_selection: z.array(feeSelectionHeadSchema).optional(),
 });
 
-/** HyperPG requires order_id: alphanumeric, max 20 chars */
+/** Our order reference (Payment.transactionId): alphanumeric, max 20 chars */
 function generateOrderId(): string {
   const t = Date.now().toString(36).replace(/[^a-z0-9]/g, "").slice(-8);
   const r = Math.random().toString(36).replace(/[^a-z0-9]/g, "").slice(2, 6);
@@ -58,8 +52,8 @@ export async function POST(req: Request) {
   // Guarded above: `studentId` is required for students.
   const studentAllocId = session.user.studentId as string;
 
-  // Repeated order creation can be used for gateway abuse (e.g. testing stolen
-  // cards); 20 orders per student per 10 minutes is well above legitimate use.
+  // Every order reserves a unique amount in the school's UPI account; 20 orders per
+  // student per 10 minutes is well above legitimate use.
   const orderLimit = await rateLimit(
     rateLimitKey("payment-create-order", studentAllocId),
     20,
@@ -411,156 +405,58 @@ export async function POST(req: Request) {
         });
     }
 
-    const useGlobalOnly = process.env.HYPERPG_USE_GLOBAL_CREDENTIALS === "true" || process.env.HYPERPG_USE_GLOBAL_CREDENTIALS === "1";
-    const settings = useGlobalOnly ? null : await prisma.schoolSettings.findUnique({
-      where: { schoolId: student.schoolId },
-    });
-
-    const merchantId = useGlobalOnly
-      ? (globalHyperpgMerchantId?.trim() ?? "")
-      : (settings?.hyperpgMerchantId?.trim() || globalHyperpgMerchantId?.trim());
-    const apiKey = useGlobalOnly
-      ? (globalHyperpgApiKey?.trim() ?? "")
-      : (settings?.hyperpgApiKey?.trim() || globalHyperpgApiKey?.trim());
-
-    if (!apiKey) {
+    // The school's own UPI account: the money goes straight to the school's bank.
+    const schoolUpi = await getSchoolUpi(student.schoolId);
+    if (!schoolUpi.ok) {
       return NextResponse.json(
-        {
-          error:
-            "Payment not configured for this school. School admin must add HyperPG API Key in School Settings (or set HYPERPG_API_KEY in .env for fallback).",
-        },
-        { status: 500 }
+        { error: "Online payment isn't available", details: `${schoolUpi.reason} Please pay at the school office or ask the school to turn on online payments.` },
+        { status: 503 }
       );
     }
+
     const orderId = generateOrderId();
-    const baseUrl =
-      process.env.HYPERPG_RETURN_URL ||
-      process.env.NEXTAUTH_URL ||
-      "http://localhost:3000";
-    const path = returnPath.startsWith("/") ? returnPath : `/${returnPath}`;
-    const pathOnly = path.split("?")[0].replace(/\/$/, "") || "/payments";
-    const returnUrl = `${baseUrl.replace(/\/$/, "")}${pathOnly}`;
-
-    const nameParts = (student.user?.name || student.fatherName || "Student")
-      .trim()
-      .split(/\s+/);
-    const firstName = (nameParts[0] || "Student").replace(/[^a-zA-Z0-9().\-_\s]/g, "").slice(0, 255);
-    const lastName = nameParts
-      .slice(1)
-      .join(" ")
-      .replace(/[^a-zA-Z0-9().\-_\s]/g, "")
-      .slice(0, 255) || ".";
-
-    const phone = (student.phoneNo || "9999999999").replace(/\D/g, "").slice(0, 10) || "9999999999";
-    const email = (session.user.email || student.user?.email || "student@timelly.in").slice(0, 300);
-    const customerId = String(session.user.studentId).slice(0, 128);
-
-    const sessionPayload: Record<string, unknown> = {
-      mobile_country_code: "+91",
-      payment_page_client_id: hyperpgClientId,
-      amount: Number(amountNumber.toFixed(2)),
-      currency: "INR",
-      action: "paymentPage",
-      customer_email: email,
-      customer_phone: phone,
-      first_name: firstName,
-      last_name: lastName,
-      description: eventRegistrationId ? "Workshop payment - RS Solutions" : "Fee payment - RS Solutions",
-      customer_id: customerId,
-      order_id: orderId,
-      return_url: returnUrl,
-      send_mail: false,
-      send_sms: false,
-      send_whatsapp: false,
-    };
-    const expiryMins = process.env.HYPERPG_LINK_EXPIRY_MINS;
-    if (expiryMins) sessionPayload["metadata.expiryInMins"] = String(expiryMins);
-    const apiKeyClean = apiKey.replace(/^["']|["']$/g, "").trim();
-    const merchantIdClean = (merchantId || "").trim().replace(/^["']|["']$/g, "");
-    
-    const auth =
-      hyperpgAuthStyle === "merchant_key" && merchantIdClean
-        ? Buffer.from(`${merchantIdClean}:${apiKeyClean}`).toString("base64")
-        : Buffer.from(apiKeyClean, "utf8").toString("base64");
-    const headers: Record<string, string> = {
-      "Content-Type": "application/json",
-      Authorization: `Basic ${auth}`,
-    };
-    if (merchantIdClean && hyperpgAuthStyle === "merchant_key") {
-      headers["x-merchantid"] = merchantIdClean;
-    }
-    const res = await fetch(`${hyperpgBaseUrl}/session`, {
-      method: "POST",
-      headers,
-      body: JSON.stringify(sessionPayload),
-      
-    });
-
-    const errText = await res.text();
-    if (!res.ok) {
-      logger.error("HyperPG session error:", res.status, errText);
-      logger.error("HyperPG request URL:", hyperpgBaseUrl + "/session");
-      logger.error("HyperPG auth style:", hyperpgAuthStyle, "Authorization length:", headers.Authorization?.length ?? 0);
-      let details = errText.slice(0, 500);
-      try {
-        const j = JSON.parse(errText) as Record<string, unknown>;
-        if (j && typeof j.error_message === "string") details = j.error_message;
-        else if (j && typeof j.error_code === "string") details = j.error_code;
-        else if (j && typeof j.message === "string") details = j.message;
-      } catch {}
-      const hint =
-        res.status === 403 || res.status === 401
-          ? " Confirm with HyperPG: (1) This Merchant ID and API Key are for the correct account (e.g. school linked to your email). (2) HYPERPG_MERCHANT_ID and HYPERPG_API_KEY in .env match the credentials that work in Postman. (3) If they use whitelisting, your server IP or domain may need to be whitelisted."
-          : "";
+    const payerName = (student.user?.name || student.fatherName || "Student").trim().slice(0, 120);
+    let upiPayment;
+    try {
+      upiPayment = await schoolUpi.upi.createPayment({
+        amount: Number(amountNumber.toFixed(2)),
+        orderId,
+        customer: payerName,
+        note: eventRegistrationId ? "Workshop payment" : "Fee payment",
+        metadata: { studentId: studentAllocId, schoolId: student.schoolId, purpose: eventRegistrationId ? "EVENT" : "FEES" },
+      });
+    } catch (upiError: unknown) {
+      const code = (upiError as { code?: string })?.code;
+      logger.error("UPI create payment error:", upiError);
       return NextResponse.json(
         {
-          error: "Payment gateway error",
-          details: details + hint,
-          statusFromGateway: res.status,
+          error: "Could not start the payment",
+          details:
+            code === "NO_FREE_AMOUNT" || code === "TOO_MANY_OPEN"
+              ? "Too many payments are open right now. Please try again in a few minutes."
+              : code === "BAD_AMOUNT"
+                ? "The amount can have at most 2 decimal places."
+                : "Please try again in a moment.",
         },
-        { status: 500 }
+        { status: code === "BAD_AMOUNT" ? 400 : 503 }
       );
     }
 
-    let data: { payment_links?: { web?: string }; id?: string; status?: string; status_id?: number };
-    try {
-      data = JSON.parse(errText);
-    } catch {
-      return NextResponse.json(
-        { error: "Invalid response from payment gateway" },
-        { status: 500 }
-      );
-    }
-
-    const paymentUrl =
-      data.payment_links?.web ||
-      (data.payment_links as Record<string, string> | undefined)?.payment_page ||
-      null;
-
-    if (!paymentUrl) {
-      logger.error("HyperPG response missing payment_links.web:", data);
-      return NextResponse.json(
-        { error: "Payment gateway did not return payment URL" },
-        { status: 500 }
-      );
-    }
-
-    // Store Payment in DB (status PENDING) - will be updated on verify
-    const _payment = await runInTenantScope(student.schoolId, () => prisma.$transaction(async (tx) => {
+    // Store Payment in DB (status PENDING): it becomes SUCCESS once the bank alert confirms the
+    // credit (lib/payments/settleOnlinePayment.ts).
+    await runInTenantScope(student.schoolId, () => prisma.$transaction(async (tx) => {
       const payment = await tx.payment.create({
         data: {
           studentId: session.user.studentId,
           amount: amountNumber,
-          gateway: "HYPERPG",
-          hyperpgOrderId: data.id || null,
-          hyperpgStatus: data.status || null,
-          hyperpgStatusId: typeof data.status_id === "number" ? data.status_id : null,
+          gateway: "UPI_ONLINE",
+          upiPaymentId: upiPayment.id,
+          upiPayAmount: upiPayment.payAmount,
           status: "PENDING",
           transactionId: orderId,
           ...(eventRegistrationId && { eventRegistrationId }),
         } as Prisma.PaymentUncheckedCreateInput,
       });
-
       if (!eventRegistrationId && allocationsToCreate && allocationsToCreate.length > 0) {
         await tx.paymentFeeAllocation.createMany({
           data: allocationsToCreate.map((a) => ({
@@ -575,17 +471,14 @@ export async function POST(req: Request) {
           })),
         });
       }
-
       return payment;
     }));
 
     return NextResponse.json({
-      gateway: "HYPERPG",
-      id: data.id || orderId,
+      gateway: "UPI_ONLINE",
       order_id: orderId,
-      hyperpg_order_id: data.id || null,
       amount: amountNumber,
-      payment_url: paymentUrl,
+      payment: upiPayment,
     });
   } catch (err: unknown) {
     logger.error("Order creation error:", err);

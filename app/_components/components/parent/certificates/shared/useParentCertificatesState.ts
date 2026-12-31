@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import type { MsgKey } from "@/app/_components/i18n/parent/ParentI18n";
 import { useSession } from "next-auth/react";
 import type { Certificate, CertificateRequest } from "./parentCertificatesHelpers";
 
@@ -12,7 +13,8 @@ export function useParentCertificatesState() {
   const [certificateType, setCertificateType] = useState("");
   const [requestReason, setRequestReason] = useState("");
   const [requestLoading, setRequestLoading] = useState(false);
-  const [message, setMessage] = useState<{ text: string; type: "success" | "error" } | null>(null);
+  // `key` is a parent-portal translation key; the component renders it with t().
+  const [message, setMessage] = useState<{ key: MsgKey; type: "success" | "error" } | null>(null);
 
   const fetchData = useCallback(async () => {
     if (!session) return;
@@ -57,11 +59,11 @@ export function useParentCertificatesState() {
 
   const handleRequestCertificate = async () => {
     if (!certificateType) {
-      setMessage({ text: "Please select a certificate type", type: "error" });
+      setMessage({ key: "cert.err.type", type: "error" });
       return;
     }
     if (!requestReason.trim()) {
-      setMessage({ text: "Please provide a reason", type: "error" });
+      setMessage({ key: "cert.err.reason", type: "error" });
       return;
     }
 
@@ -79,18 +81,19 @@ export function useParentCertificatesState() {
       const data = await res.json();
 
       if (!res.ok) {
-        setMessage({ text: data.message || "Failed to submit request", type: "error" });
+        console.error("Certificate request failed:", data?.message);
+        setMessage({ key: "cert.err.failed", type: "error" });
         return;
       }
 
-      setMessage({ text: "Certificate request submitted successfully!", type: "success" });
+      setMessage({ key: "cert.sent", type: "success" });
       setCertificateType("");
       setRequestReason("");
       setShowRequestModal(false);
       await fetchData();
-      setTimeout(() => setMessage(null), 3000);
+      setTimeout(() => setMessage(null), 4000);
     } catch {
-      setMessage({ text: "Something went wrong. Please try again.", type: "error" });
+      setMessage({ key: "common.loadFailed", type: "error" });
     } finally {
       setRequestLoading(false);
     }

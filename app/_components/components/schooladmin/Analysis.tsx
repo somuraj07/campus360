@@ -209,15 +209,8 @@ export default function AnalysisDashboard({ section = "overview" }: AnalysisDash
   /* ---------------- UI ---------------- */
 
   const {
-    selectedYear,
     availableYears,
-    stats,
-    axisStyle,
-    feesData,
-    enrollmentData,
-    attendanceData,
-    subjectData,
-    topTeachers,
+    overview,
     admissionComparisonRows,
     admissionComparisonTotals,
     formatInr,
@@ -256,17 +249,7 @@ export default function AnalysisDashboard({ section = "overview" }: AnalysisDash
       />
 
       {section === "overview" ? (
-        <AnalysisOverviewSection
-          shellLoading={shellLoading}
-          stats={stats}
-          axisStyle={axisStyle}
-          feesData={feesData}
-          enrollmentData={enrollmentData}
-          attendanceData={attendanceData}
-          subjectData={subjectData}
-          topTeachers={topTeachers}
-          selectedYear={selectedYear}
-        />
+        <AnalysisOverviewSection shellLoading={shellLoading} overview={overview} />
       ) : null}
 
       {section === "gender-enrollment" ? (

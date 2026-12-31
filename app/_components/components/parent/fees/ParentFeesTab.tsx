@@ -1,80 +1,59 @@
 "use client";
 
 import { AlertCircle } from "lucide-react";
-import PageHeader from "../../common/PageHeader";
 import { EmptyState } from "../../common/ui";
+import { Sheet, DiaryPage, DiaryHeader } from "../kit/diary";
 import ParentTimellyLoader from "../ParentTimellyLoader";
 import FeePaymentReceiptTemplate from "../../pdf/FeePaymentReceiptTemplate";
-import { useParentFeesState } from "./shared";
-import { FeeSummarySection } from "./shared";
-import { DueHeadsSection } from "./shared";
-import { DueReportSection } from "./shared";
-import { PaymentHistorySection } from "./shared";
+import { useParentT } from "@/app/_components/i18n/parent/ParentI18n";
+import { DueReportSection, FeeSummarySection, PaymentHistorySection, useParentFeesState } from "./shared";
 
 export default function ParentFeesTab() {
-  const {
-    fee,
-    loading,
-    error,
-    generatingPdfId,
-    receiptData,
-    receiptRef,
-    dueHeadRows,
-    transactions,
-    handleDownloadInvoice,
-  } = useParentFeesState();
+  const { fee, loading, error, generatingPdfId, receiptData, receiptRef, dueHeadRows, transactions, handleDownloadInvoice } =
+    useParentFeesState();
+  const { t } = useParentT();
+
+  const header = <DiaryHeader eyebrow={t("common.yourChild")} title={t("nav.fees")} description={t("fee.desc")} />;
 
   if (loading && !fee) {
     return (
-      <div className="mx-auto flex w-full max-w-[1400px] flex-col gap-5 pb-10 sm:gap-6">
-        <PageHeader eyebrow="Your child" title="Fees" subtitle="View fee dues and payment history" />
-        <div className="flex-1 flex items-center justify-center min-h-[40vh]">
-          <ParentTimellyLoader preset="fees" className="w-full max-w-2xl" />
-        </div>
-      </div>
+      <DiaryPage>
+        {header}
+        <ParentTimellyLoader preset="fees" className="w-full" />
+      </DiaryPage>
     );
   }
 
   if (error || !fee) {
     return (
-      <div className="mx-auto flex w-full max-w-[1400px] flex-col gap-5 pb-10 sm:gap-6">
-        <PageHeader eyebrow="Your child" title="Fees" subtitle="View fee dues and payment history" />
-        <div className="rounded-2xl border border-line bg-elev-1">
+      <DiaryPage>
+        {header}
+        <Sheet>
           <EmptyState
             icon={AlertCircle}
-            title={error ? "Couldn't load fee details" : "Fee details not configured"}
-            description={error || "Please contact the school admin."}
+            title={error ? t("fee.loadError") : t("fee.notSetup")}
+            description={error ? t("common.loadFailed") : t("fee.contactOffice")}
           />
-        </div>
-      </div>
+        </Sheet>
+      </DiaryPage>
     );
   }
 
   const progress = fee.finalFee > 0 ? Math.min((fee.amountPaid / fee.finalFee) * 100, 100) : 0;
-  const totalDue = dueHeadRows.reduce((s, h) => s + h.due, 0);
 
   return (
-    <div className="mx-auto flex w-full max-w-[1400px] flex-col gap-5 pb-10 sm:gap-6">
-      <PageHeader eyebrow="Your child" title="Fees" subtitle="View all fee dues and payment history" compact />
-
+    <DiaryPage>
+      {header}
       <FeeSummarySection fee={fee} progress={progress} />
-
-      <DueReportSection />
-
-      <DueHeadsSection dueHeadRows={dueHeadRows} totalDue={totalDue} />
-
-      <PaymentHistorySection
-        transactions={transactions}
-        generatingPdfId={generatingPdfId}
-        onDownloadInvoice={handleDownloadInvoice}
-      />
-
-      <FeePaymentReceiptTemplate
-        ref={receiptRef}
-        data={receiptData}
-        singleCopy
-        showSignature={false}
-      />
-    </div>
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-5 xl:gap-8">
+        <div className="xl:col-span-3">
+          <DueReportSection fallbackRows={dueHeadRows} />
+        </div>
+        <div className="xl:col-span-2">
+          <PaymentHistorySection transactions={transactions} generatingPdfId={generatingPdfId} onDownloadInvoice={handleDownloadInvoice} />
+        </div>
+      </div>
+      <FeePaymentReceiptTemplate ref={receiptRef} data={receiptData} singleCopy showSignature={false} />
+    </DiaryPage>
   );
 }

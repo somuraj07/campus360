@@ -15,41 +15,41 @@ export function OfflinePaymentFeeHeadsList({
   getHeadKey: (head: SelectedHead) => string;
   onToggleHead: (head: SelectedHead) => void;
 }) {
+  if (headOptions.length === 0) {
+    return (
+      <p className="rounded-xl border border-dashed border-line px-4 py-6 text-center text-sm text-fg-subtle">
+        Pick a class and student to load their fee heads.
+      </p>
+    );
+  }
   return (
-    <div className="rounded-xl border border-line overflow-hidden">
-      <div className="px-4 py-3 bg-elev-1 border-b border-line">
-        <p className="text-sm font-semibold">Fee Heads</p>
-        <p className="text-xs text-fg-muted">Select which fees to reduce</p>
-      </div>
-      <div className="p-4 max-h-44 overflow-y-auto space-y-2">
-        {headOptions.length === 0 ? (
-          <p className="text-sm text-fg-subtle">Select class and student to load fee heads</p>
-        ) : (
-          headOptions.map((h) => {
-            const checked = selectedHeads.some((x) => getHeadKey(x) === h.key);
-            return (
-              <label
-                key={h.key}
-                className="flex items-center justify-between gap-3 text-sm px-3 py-2 rounded-lg bg-elev-1 hover:bg-elev-3 border border-line-subtle cursor-pointer"
-              >
-                <span className="min-w-0">
-                  <span className="block text-fg truncate">{h.label}</span>
-                  <span className="block text-xs text-fg-subtle mt-0.5">
-                    Due: ₹{(dueByKey.get(h.key) ?? 0).toFixed(0).toLocaleString()}
-                  </span>
-                </span>
-                <input
-                  type="checkbox"
-                  checked={checked}
-                  onChange={() => onToggleHead(h.head)}
-                  className="rounded border-line-strong w-4 h-4 accent-primary"
-                  disabled={!studentId}
-                />
-              </label>
-            );
-          })
-        )}
-      </div>
+    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+      {headOptions.map((h) => {
+        const checked = selectedHeads.some((x) => getHeadKey(x) === h.key);
+        const due = dueByKey.get(h.key) ?? 0;
+        return (
+          <label
+            key={h.key}
+            className={`flex cursor-pointer items-center gap-3 rounded-xl border px-3.5 py-3 transition-colors ${
+              checked ? "border-primary bg-primary/5" : "border-line bg-surface hover:bg-elev-2"
+            } ${!studentId ? "cursor-not-allowed opacity-60" : ""}`}
+          >
+            <input
+              type="checkbox"
+              checked={checked}
+              onChange={() => onToggleHead(h.head)}
+              className="h-4 w-4 shrink-0 rounded border-line-strong accent-primary"
+              disabled={!studentId}
+            />
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-sm font-medium text-fg">{h.label}</span>
+              <span className={`mt-0.5 block text-xs tabular-nums ${due > 0 ? "text-fg-muted" : "text-fg-subtle"}`}>
+                {due > 0 ? `₹${Math.round(due).toLocaleString("en-IN")} due` : "Nothing due"}
+              </span>
+            </span>
+          </label>
+        );
+      })}
     </div>
   );
 }

@@ -1,7 +1,8 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { RotateCcw } from "lucide-react";
+import { Receipt } from "lucide-react";
+import { EmptyState, LoadingBlock, Panel } from "../../common/ui";
 import RefundModal from "./RefundModal";
 import type { Class } from "./types";
 import {
@@ -56,22 +57,13 @@ export default function FeeTransactionsList({
     router.prefetch(schoolAdminStudentDetailsFeesUrl(studentId));
   };
 
-  return (
-    <section className="w-full rounded-2xl border border-line bg-elev-1 p-4 sm:p-6">
-      <h3 className="text-lg font-semibold mb-4 flex flex-wrap items-center gap-2">
-        <RotateCcw className="w-5 h-5 shrink-0 text-amber-700 dark:text-amber-400" />
-        <span>
-          {`Fee Transactions & Refunds (${filteredTransactions.length}${
-            filteredTransactions.length > PAGE_SIZE
-              ? ` · rows ${(page - 1) * PAGE_SIZE + 1}–${Math.min(page * PAGE_SIZE, filteredTransactions.length)}`
-              : ""
-          })`}
-        </span>
-      </h3>
-      <p className="text-sm text-fg-muted mb-4">
-        View successful payments and process refunds when needed.
-      </p>
+  const rangeLabel =
+    filteredTransactions.length > PAGE_SIZE
+      ? `Showing ${(page - 1) * PAGE_SIZE + 1}–${Math.min(page * PAGE_SIZE, filteredTransactions.length)} of ${filteredTransactions.length.toLocaleString("en-IN")}`
+      : `${filteredTransactions.length.toLocaleString("en-IN")} payment${filteredTransactions.length === 1 ? "" : "s"}`;
 
+  return (
+    <Panel title="Payments" description={rangeLabel} icon={Receipt} bodyClassName="p-0">
       <FeeTransactionsFilters
         studentSearch={studentSearch}
         setStudentSearch={setStudentSearch}
@@ -91,9 +83,9 @@ export default function FeeTransactionsList({
       />
 
       {loading ? (
-        <div className="py-8 text-center text-fg-muted">Loading transactions...</div>
+        <LoadingBlock label="Loading transactions…" />
       ) : filteredTransactions.length === 0 ? (
-        <div className="py-8 text-center text-fg-muted">No transactions found</div>
+        <EmptyState icon={Receipt} title="No transactions" description="Nothing matches these filters." />
       ) : (
         <>
           <FeeTransactionsMobileList
@@ -108,17 +100,15 @@ export default function FeeTransactionsList({
             onPrefetchStudent={prefetchStudent}
             onRefund={setRefundTarget}
           />
-          <div className="mt-4">
-            <InlinePagination page={page} totalPages={totalPages} onChange={setPage} />
-          </div>
+          {totalPages > 1 ? (
+            <div className="border-t border-line px-5 py-3">
+              <InlinePagination page={page} totalPages={totalPages} onChange={setPage} />
+            </div>
+          ) : null}
         </>
       )}
 
-      <RefundModal
-        transaction={refundTarget}
-        onClose={() => setRefundTarget(null)}
-        onSuccess={onRefundSuccess}
-      />
-    </section>
+      <RefundModal transaction={refundTarget} onClose={() => setRefundTarget(null)} onSuccess={onRefundSuccess} />
+    </Panel>
   );
 }

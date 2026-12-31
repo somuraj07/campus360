@@ -1,5 +1,6 @@
+import { InitialsAvatar } from "../../../common/ui";
 import { Pencil, Trash2 } from "lucide-react";
-import { DEFAULT_AVATAR, type AppointmentRow } from "./appointTeacherTypes";
+import type { AppointmentRow } from "./appointTeacherTypes";
 
 export function AppointTeacherMobileList({
   appointments,
@@ -13,57 +14,33 @@ export function AppointTeacherMobileList({
   onRemove: (classId: string) => void;
 }) {
   return (
-    <div className="md:hidden border-t border-line p-4 space-y-3">
-      {appointments.length === 0 ? (
-        <div className="rounded-xl border border-line bg-elev-1 p-6 text-center text-fg-subtle text-sm">
-          No class teachers appointed yet. Select a class and teacher above to assign.
-        </div>
-      ) : (
-        appointments.map((item) => (
-          <div
-            key={item.classId}
-            className="rounded-xl border border-line bg-elev-1 p-4 space-y-3"
-          >
-            <div className="flex items-start gap-3">
-              <img
-                src={item.avatar} alt={item.teacherName}
-                className="h-9 w-9 rounded-full"
-                onError={(e) => {
-                  e.currentTarget.src = DEFAULT_AVATAR;
-                }}
-              />
-              <div className="min-w-0">
-                <div className="truncate text-sm font-semibold text-fg">
-                  {item.className}
-                </div>
-                <div className="mt-1 text-xs text-fg-muted">
-                  {item.teacherEmail}
-                </div>
-              </div>
-            </div>
-
-            <div className="mt-3 text-sm text-fg">
-              {item.teacherName}
-            </div>
-
-            <div className="mt-4 flex items-center justify-end gap-3">
-              <button onClick={() => onEdit(item)}>
-                <Pencil
-                  size={16}
-                  className="text-primary hover:text-primary"
-                />
-              </button>
-
-              <button
-                disabled={removingId === item.classId}
-                onClick={() => onRemove(item.classId)}
-              >
-                <Trash2 size={16} className="text-red-700 dark:text-red-400" />
-              </button>
-            </div>
+    <ul className="divide-y divide-line-subtle md:hidden">
+      {appointments.map((item) => (
+        <li key={item.classId} className="flex items-center gap-3 px-5 py-3.5">
+          <InitialsAvatar name={item.teacherName} src={item.avatar || null} />
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm font-semibold text-fg">{item.className}</p>
+            <p className="truncate text-xs text-fg-subtle">{item.teacherName}</p>
           </div>
-        ))
-      )}
-    </div>
+          <div className="flex shrink-0 gap-0.5">
+            <button type="button" onClick={() => onEdit(item)} className={ROW_BTN} aria-label={`Change teacher for ${item.className}`}>
+              <Pencil size={15} />
+            </button>
+            <button
+              type="button"
+              disabled={removingId === item.classId}
+              onClick={() => onRemove(item.classId)}
+              className={`${ROW_BTN} hover:!bg-red-500/10 hover:!text-red-600`}
+              aria-label={`Remove class teacher for ${item.className}`}
+            >
+              <Trash2 size={15} />
+            </button>
+          </div>
+        </li>
+      ))}
+    </ul>
   );
 }
+
+const ROW_BTN =
+  "inline-flex h-8 w-8 items-center justify-center rounded-lg text-fg-subtle transition-colors hover:bg-elev-3 hover:text-fg disabled:opacity-40";

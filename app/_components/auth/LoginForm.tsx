@@ -171,9 +171,9 @@ export default function LoginForm() {
         {/* Footer */}
         <div className="px-8 py-4 bg-elev-2 border-t border-line text-center">
           <p className="text-fg-subtle text-xs">
-            Don&apos;t have an account?{" "}
-            <a href="#" className="text-primary font-medium hover:underline">
-              School Administrator
+            New school?{" "}
+            <a href="/trial" className="text-primary font-medium hover:underline">
+              Start a 7-day free trial
             </a>
           </p>
         </div>

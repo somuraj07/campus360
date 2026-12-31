@@ -1,3 +1,4 @@
+import { Badge, btnClass } from "../../../../common/ui";
 import type { TransactionItem } from "../../RefundModal";
 import { isOfflinePaymentGateway } from "@/lib/fees/feePaymentGateway";
 
@@ -13,91 +14,52 @@ export function FeeTransactionsMobileList({
   onRefund: (t: TransactionItem) => void;
 }) {
   return (
-    <div className="space-y-3 sm:hidden">
-      {transactions.map((t) => (
-        <div key={t.id} className="rounded-xl border border-line bg-well p-4">
-          <button
-            type="button"
-            className="text-left text-base font-semibold text-fg underline-offset-2 hover:underline"
-            onMouseEnter={() => onPrefetchStudent(t.student.id)}
-            onClick={() => onOpenStudent(t.student.id)}
-          >
-            {t.student.user?.name || t.student.admissionNumber || "-"}
-          </button>
-          <div className="mt-3 space-y-2 text-sm">
-            <div className="flex items-center justify-between gap-3">
-              <span className="text-fg-muted">Date</span>
-              <span className="text-right text-fg">
-                {new Date(t.createdAt).toLocaleDateString("en-IN", {
-                  day: "2-digit",
-                  month: "short",
-                  year: "numeric",
-                })}
-              </span>
-            </div>
-            <div className="flex items-center justify-between gap-3">
-              <span className="text-fg-muted">Class</span>
-              <span className="text-right text-fg">
-                {t.student.class
-                  ? `${t.student.class.name}${t.student.class.section ? `-${t.student.class.section}` : ""}`
-                  : "-"}
-              </span>
-            </div>
+    <ul className="divide-y divide-line-subtle sm:hidden">
+      {transactions.map((t) => {
+        const refunded = t.amount - t.refundable;
+        return (
+          <li key={t.id} className="px-5 py-4">
             <div className="flex items-start justify-between gap-3">
-              <span className="text-fg-muted">Gateway</span>
-              <div className="text-right text-fg-muted">
-                <div>{t.gateway}</div>
-                {t.hyperpgStatus ? (
-                  <div className="text-xs text-fg-subtle">
-                    {t.hyperpgStatus}
-                    {typeof t.hyperpgStatusId === "number" ? ` (${t.hyperpgStatusId})` : ""}
-                  </div>
-                ) : null}
-              </div>
-            </div>
-            <div className="flex items-center justify-between gap-3">
-              <span className="text-fg-muted">Reference / UTR</span>
-              <span className="text-right text-fg-muted break-all">
-                {t.transactionId || "-"}
-              </span>
-            </div>
-            <div className="flex items-center justify-between gap-3">
-              <span className="text-fg-muted">Collected by</span>
-              <span className="text-right text-fg-muted">
-                {isOfflinePaymentGateway(t.gateway)
-                  ? t.collectedByName || "—"
-                  : "—"}
-              </span>
-            </div>
-            <div className="flex items-center justify-between gap-3">
-              <span className="text-fg-muted">Amount</span>
-              <span className="text-emerald-700 dark:text-emerald-400">₹{t.amount.toLocaleString()}</span>
-            </div>
-            <div className="flex items-center justify-between gap-3">
-              <span className="text-fg-muted">Refunded</span>
-              {t.refundable < t.amount ? (
-                <span className="text-amber-700 dark:text-amber-400">
-                  ₹{(t.amount - t.refundable).toLocaleString()}
-                </span>
-              ) : (
-                <span className="text-fg-subtle">-</span>
-              )}
-            </div>
-            <div className="pt-2">
-              {t.refundable > 0 ? (
+              <div className="min-w-0">
                 <button
-                  onClick={() => onRefund(t)}
-                  className="w-full rounded-lg bg-amber-500/20 px-3 py-2 text-xs font-medium text-amber-700 dark:text-amber-400 hover:bg-amber-500/30"
+                  type="button"
+                  className="text-left font-semibold text-fg underline-offset-2 hover:underline"
+                  onMouseEnter={() => onPrefetchStudent(t.student.id)}
+                  onClick={() => onOpenStudent(t.student.id)}
                 >
+                  {t.student.user?.name || t.student.admissionNumber || "—"}
+                </button>
+                <p className="mt-0.5 text-xs text-fg-subtle">
+                  {new Date(t.createdAt).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })}
+                  {" · "}
+                  {t.student.class
+                    ? `${t.student.class.name}${t.student.class.section ? `-${t.student.class.section}` : ""}`
+                    : "—"}
+                  {" · "}
+                  {t.gateway}
+                </p>
+              </div>
+              <span className="shrink-0 font-semibold text-fg tabular-nums">₹{t.amount.toLocaleString("en-IN")}</span>
+            </div>
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-fg-subtle">
+              <span className="min-w-0 break-all">
+                {t.transactionId ? `Ref ${t.transactionId}` : "No reference"}
+                {isOfflinePaymentGateway(t.gateway) && t.collectedByName ? ` · by ${t.collectedByName}` : ""}
+                {refunded > 0 ? (
+                  <span className="text-amber-700 dark:text-amber-400"> · ₹{refunded.toLocaleString("en-IN")} refunded</span>
+                ) : null}
+              </span>
+              {t.refundable > 0 ? (
+                <button type="button" onClick={() => onRefund(t)} className={btnClass("secondary", "sm")}>
                   Refund
                 </button>
               ) : (
-                <span className="text-xs text-fg-subtle">Full refund</span>
+                <Badge tone="gold">Refunded</Badge>
               )}
             </div>
-          </div>
-        </div>
-      ))}
-    </div>
+          </li>
+        );
+      })}
+    </ul>
   );
 }

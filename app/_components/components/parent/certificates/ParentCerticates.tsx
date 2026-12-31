@@ -1,15 +1,15 @@
 "use client";
 
-import { SaPageHeader, KpiCard, btnClass } from "../../common/ui";
-import { Award, Clock, FileText } from "lucide-react";
-import CertificatesCard from "./CertificatesCard";
+import { Award, CheckCircle2, Clock, FilePlus2, XCircle } from "lucide-react";
+import { Alert, btnClass } from "../../common/ui";
+import { Stat, StatSheet, DiaryPage, DiaryHeader } from "../kit/diary";
 import ApprovedCertificates from "./ApprovedCertificates";
 import ParentTimellyLoader from "../ParentTimellyLoader";
-import { useParentCertificatesState } from "./shared";
-import { CertificateRequestsSection } from "./shared";
-import { RequestCertificateModal } from "./shared";
+import { CertificateRequestsSection, RequestCertificateModal, useParentCertificatesState } from "./shared";
+import { useParentT } from "@/app/_components/i18n/parent/ParentI18n";
 
 export default function ParentCertificatesTab() {
+  const { t } = useParentT();
   const {
     certificateRequests,
     certificates,
@@ -31,64 +31,58 @@ export default function ParentCertificatesTab() {
     approvedCertificatesToShow,
   } = useParentCertificatesState();
 
+  const header = (
+    <DiaryHeader
+      eyebrow={t("common.yourChild")}
+      title={t("nav.certificates")}
+      description={t("cert.desc", { name: studentName || t("common.yourChild") })}
+      actions={
+        <button type="button" onClick={() => setShowRequestModal(true)} className={`${btnClass("primary")} h-11`}>
+          <FilePlus2 size={17} />
+          {t("cert.request")}
+        </button>
+      }
+    />
+  );
+
   if (loading && certificateRequests.length === 0 && certificates.length === 0) {
     return (
-      <div className="min-h-[calc(100vh-80px)] flex items-center justify-center px-4">
-        <ParentTimellyLoader preset="certificates" className="w-full max-w-2xl" />
-      </div>
+      <DiaryPage>
+        {header}
+        <ParentTimellyLoader preset="certificates" className="w-full" />
+      </DiaryPage>
     );
   }
 
   return (
-    <div className="pb-10">
-      <div className="mx-auto w-full max-w-[1400px] space-y-5 sm:space-y-6">
+    <DiaryPage>
+      {header}
+      {message?.type === "success" && <Alert tone="success">{t(message.key)}</Alert>}
 
-        <SaPageHeader
-          eyebrow="Your child"
-          title="Certificates"
-          description={`Request and download certificates for ${studentName || "your child"}`}
-          actions={
-            <button type="button" onClick={() => setShowRequestModal(true)} className={btnClass("primary")}>
-              <FileText size={16} />
-              Request Certificate
-            </button>
-          }
-        />
+      <StatSheet phoneCols={2}>
+        <Stat label={t("cert.kpi.ready")} value={totalIssued} icon={Award} tone="green" />
+        <Stat label={t("lv.kpi.pending")} value={pendingRequests.length} icon={Clock} tone="gold" />
+        <Stat label={t("lv.kpi.approved")} value={approvedRequests.length} icon={CheckCircle2} tone="sky" />
+        <Stat label={t("lv.kpi.rejected")} value={rejectedRequests.length} icon={XCircle} tone="red" />
+      </StatSheet>
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <KpiCard label="Processing" value={pendingRequests.length} icon={Clock} tone="gold" hint="Awaiting the school" />
-          <KpiCard label="Total Issued" value={totalIssued} icon={Award} tone="green" hint="Ready to download" />
-        </div>
-
-        {/* CERTIFICATES */}
-        <CertificatesCard />
-
-        {/* CERTIFICATE REQUESTS */}
-        <CertificateRequestsSection
-          loading={loading}
-          certificateRequests={certificateRequests}
-          pendingRequests={pendingRequests}
-          approvedRequests={approvedRequests}
-          rejectedRequests={rejectedRequests}
-        />
-
-        {/* APPROVED CERTIFICATES (issued + approved requests) */}
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-2 xl:gap-6">
         <ApprovedCertificates certificates={approvedCertificatesToShow} />
-
-        {/* REQUEST CERTIFICATE MODAL */}
-        {showRequestModal && (
-          <RequestCertificateModal
-            requestLoading={requestLoading}
-            onClose={() => setShowRequestModal(false)}
-            message={message}
-            certificateType={certificateType}
-            setCertificateType={setCertificateType}
-            requestReason={requestReason}
-            setRequestReason={setRequestReason}
-            onSubmit={handleRequestCertificate}
-          />
-        )}
+        <CertificateRequestsSection loading={loading} certificateRequests={certificateRequests} />
       </div>
-    </div>
+
+      {showRequestModal && (
+        <RequestCertificateModal
+          requestLoading={requestLoading}
+          onClose={() => setShowRequestModal(false)}
+          message={message}
+          certificateType={certificateType}
+          setCertificateType={setCertificateType}
+          requestReason={requestReason}
+          setRequestReason={setRequestReason}
+          onSubmit={handleRequestCertificate}
+        />
+      )}
+    </DiaryPage>
   );
 }

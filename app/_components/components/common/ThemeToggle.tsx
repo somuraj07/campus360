@@ -2,6 +2,7 @@
 
 import { Moon, Sun, Monitor } from "lucide-react";
 import { useTheme, type ThemePreference } from "../../context/ThemeContext";
+import { useParentT, type MsgKey } from "@/app/_components/i18n/parent/ParentI18n";
 
 /** Compact sun/moon icon button for the app header. */
 export function ThemeToggleButton({ className = "" }: { className?: string }) {
@@ -20,15 +21,16 @@ export function ThemeToggleButton({ className = "" }: { className?: string }) {
   );
 }
 
-const OPTIONS: { value: ThemePreference; label: string; Icon: typeof Sun }[] = [
-  { value: "light", label: "Light", Icon: Sun },
-  { value: "dark", label: "Dark", Icon: Moon },
-  { value: "system", label: "System", Icon: Monitor },
+const OPTIONS: { value: ThemePreference; label: MsgKey; Icon: typeof Sun }[] = [
+  { value: "light", label: "set.theme.light", Icon: Sun },
+  { value: "dark", label: "set.theme.dark", Icon: Moon },
+  { value: "system", label: "set.theme.system", Icon: Monitor },
 ];
 
 /** Segmented Light / Dark / System control for settings pages. */
 export function ThemeSegmentedControl() {
   const { preference, setPreference } = useTheme();
+  const { t } = useParentT();
   return (
     <div role="radiogroup" aria-label="Theme" className="inline-flex rounded-xl border border-line bg-elev-2 p-1">
       {OPTIONS.map(({ value, label, Icon }) => {
@@ -45,7 +47,7 @@ export function ThemeSegmentedControl() {
             }`}
           >
             <Icon size={15} />
-            {label}
+            {t(label)}
           </button>
         );
       })}

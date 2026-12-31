@@ -9,6 +9,9 @@ import BottomNavBar from "./components/mobilescreens/BottomNavbar";
 import { ToastProvider } from "./context/ToastContext";
 import DeleteConfirmation from "./components/common/DeleteConfirmation";
 import { signOut } from "next-auth/react";
+import { SchoolBrandProvider } from "./context/SchoolBrandContext";
+import { NotificationCenter } from "./context/NotificationCenter";
+import PlanAccessBar from "./components/common/PlanAccessBar";
 
 type Props = {
   title: string;
@@ -29,6 +32,10 @@ type Props = {
   hideSearchAndNotifications?: boolean;
   /** When true, shows Switch accounts in sidebar (student portal) */
   enableSwitchAccounts?: boolean;
+  /** Extra header controls (parent portal language switcher). */
+  headerActions?: React.ReactNode;
+  /** Translated chrome strings; English when omitted. */
+  chromeLabels?: { welcomeBack?: string; confirmLogout?: string; logoutMessage?: string; logout?: string; cancel?: string };
 };
 
 export default function AppLayout({
@@ -39,12 +46,17 @@ export default function AppLayout({
   children,
   hideSearchAndNotifications = false,
   enableSwitchAccounts = false,
+  headerActions,
+  chromeLabels,
 }: Props) {
   const [showMore, setShowMore] = useState(false);
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
 
   return (
+    <SchoolBrandProvider>
     <ToastProvider>
+      {/* Live notifications: in-app pop-ups, background-tab system alerts, bell sync (school portals only). */}
+      <NotificationCenter />
       <div className="relative z-10 flex h-dvh max-h-dvh overflow-hidden">
         {/* DESKTOP SIDEBAR - profile from layout (sidebar + header show same) */}
         <aside className="hidden lg:block shrink-0">
@@ -63,7 +75,11 @@ export default function AppLayout({
             title={title}
             profile={profile}
             hideSearchAndNotifications={hideSearchAndNotifications}
+            headerActions={headerActions}
+            welcomeLabel={chromeLabels?.welcomeBack}
           />
+          {/* School plan: trial / renewal reminder, and the redirect once access has ended. */}
+          <PlanAccessBar />
 
           <main className="min-h-0 min-w-0 w-full max-w-full flex-1 touch-pan-y overflow-x-hidden overflow-y-auto overscroll-y-contain px-3 py-3 sm:p-4 md:p-6 [scrollbar-gutter:stable] [-webkit-overflow-scrolling:touch]">
             {children}
@@ -89,10 +105,10 @@ export default function AppLayout({
         <DeleteConfirmation
           isOpen={showLogoutConfirm}
           userName={profile?.name}
-          title="Confirm Logout"
-          message="Are you sure you want to logout?"
-          confirmLabel="Logout"
-          cancelLabel="Cancel"
+          title={chromeLabels?.confirmLogout ?? "Confirm Logout"}
+          message={chromeLabels?.logoutMessage ?? "Are you sure you want to logout?"}
+          confirmLabel={chromeLabels?.logout ?? "Logout"}
+          cancelLabel={chromeLabels?.cancel ?? "Cancel"}
           onCancel={() => setShowLogoutConfirm(false)}
           onConfirm={async () => {
             await signOut({ callbackUrl: "/" });
@@ -101,5 +117,6 @@ export default function AppLayout({
         />
       </div>
     </ToastProvider>
+    </SchoolBrandProvider>
   );
 }

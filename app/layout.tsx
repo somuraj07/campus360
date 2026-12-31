@@ -22,6 +22,14 @@ const inter = localFont({
   display: "swap",
 });
 
+// Display face for the parent portal's "school diary" headings and figures (Latin only; Telugu/Hindi fall back).
+const fraunces = localFont({
+  src: "../node_modules/@fontsource-variable/fraunces/files/fraunces-latin-wght-normal.woff2",
+  variable: "--font-fraunces",
+  weight: "100 900",
+  display: "swap",
+});
+
 export const metadata: Metadata = {
   title: "RS Solutions - School ERP & Management Software",
   description:
@@ -70,6 +78,7 @@ export default async function RootLayout({
         suppressHydrationWarning
         className={`
           ${inter.variable}
+          ${fraunces.variable}
           ${GeistSans.variable}
           ${GeistMono.variable}
           antialiased bg-canvas text-fg

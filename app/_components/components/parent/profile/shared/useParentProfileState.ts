@@ -94,8 +94,7 @@ export function useParentProfileState() {
         })
         .catch(() => undefined);
       // Academic year calc
-      const yr = new Date().getFullYear();
-      setAcademicYear(`${yr - 1}-${yr}`);
+      setAcademicYear(currentAcademicYearLabel());
     } catch {
       setError("Something went wrong");
     } finally {
@@ -143,6 +142,10 @@ export function useParentProfileState() {
 
   const attendancePct = useMemo(() => {
     if (!profile || profile.attendanceTrends.length === 0) return 0;
+    // Weight by days, not by month: a 3-day month must not count as much as a 25-day one.
+    const present = profile.attendanceTrends.reduce((a, t) => a + (t.present ?? 0), 0);
+    const total = profile.attendanceTrends.reduce((a, t) => a + (t.total ?? 0), 0);
+    if (total > 0) return Math.round((present / total) * 100);
     return Math.round(
       profile.attendanceTrends.reduce((a, t) => a + t.pct, 0) / profile.attendanceTrends.length
     );
@@ -235,6 +238,11 @@ export function useParentProfileState() {
     marks,
     filteredPerformance,
     stats,
+    attendancePct,
+    overallGrade,
+    homeworkTotal,
+    pendingHomework,
+    upcomingEvents,
     profileReportPreview,
     generatePdf,
   };

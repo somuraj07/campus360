@@ -1,115 +1,88 @@
+"use client";
+
+import { CheckCircle2, Clock, Download, FileText, XCircle, type LucideIcon } from "lucide-react";
+import { Badge, EmptyState, btnClass, type Tone } from "../../../common/ui";
+import { Sheet, Stamp } from "../../kit/diary";
 import ParentTimellyLoader from "../../ParentTimellyLoader";
-import CertificateRequestCard from "../CertificateRequestCard";
-import { addDays, daysSince, formatDate, type CertificateRequest } from "./parentCertificatesHelpers";
+import { useParentT, type MsgKey } from "@/app/_components/i18n/parent/ParentI18n";
+import { certificateTypes, formatDate, type CertificateRequest } from "./parentCertificatesHelpers";
+
+const STATUS: Record<CertificateRequest["status"], { tone: Tone; key: MsgKey; icon: LucideIcon; tint: string }> = {
+  PENDING: { tone: "gold", key: "lv.st.PENDING", icon: Clock, tint: "bg-amber-500/10 text-amber-700 dark:text-amber-300" },
+  APPROVED: { tone: "green", key: "lv.st.APPROVED", icon: CheckCircle2, tint: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300" },
+  REJECTED: { tone: "red", key: "lv.st.REJECTED", icon: XCircle, tint: "bg-red-500/10 text-red-700 dark:text-red-300" },
+};
+
+export function useCertTypeLabel() {
+  const { t } = useParentT();
+  return (type: string | null) =>
+    type && (certificateTypes as readonly string[]).includes(type) ? t(`ct.${type as (typeof certificateTypes)[number]}`) : type || t("cert.generic");
+}
 
 export function CertificateRequestsSection({
   loading,
   certificateRequests,
-  pendingRequests,
-  approvedRequests,
-  rejectedRequests,
 }: {
   loading: boolean;
   certificateRequests: CertificateRequest[];
-  pendingRequests: CertificateRequest[];
-  approvedRequests: CertificateRequest[];
-  rejectedRequests: CertificateRequest[];
 }) {
+  const { t, locale } = useParentT();
+  const typeLabel = useCertTypeLabel();
+  const sorted = [...certificateRequests].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <h4 className="text-fg font-bold text-base md:text-lg">Certificate Requests</h4>
-        <div className="text-xs text-fg-muted">
-          Pending: <span className="text-orange-700 dark:text-orange-400 font-semibold">{pendingRequests.length}</span>{" "}
-          • Approved: <span className="text-primary font-semibold">{approvedRequests.length}</span>{" "}
-          • Rejected: <span className="text-red-700 dark:text-red-400 font-semibold">{rejectedRequests.length}</span>
-        </div>
-      </div>
-
+    <Sheet title={t("cert.myRequests")} icon={FileText} bodyClassName="">
       {loading ? (
-        <ParentTimellyLoader preset="certificates" compact className="w-full" />
-      ) : certificateRequests.length === 0 ? (
-        <div className="py-6 text-center text-fg-muted text-sm">No certificate requests yet.</div>
-      ) : (
-        <div className="space-y-6">
-          {/* Pending */}
-          {pendingRequests.length > 0 && (
-            <div className="space-y-3">
-              <h5 className="text-sm font-semibold text-orange-700 dark:text-orange-300">Pending</h5>
-              {pendingRequests.map((req) => {
-                const elapsedDays = daysSince(req.createdAt);
-                const expected = addDays(req.createdAt, 7);
-                const progress = Math.min(100, Math.round((elapsedDays / 7) * 100));
-                return (
-                  <CertificateRequestCard
-                    key={req.id}
-                    title={req.certificateType || "Certificate Request"}
-                    purpose={req.reason || "-"}
-                    requestId={req.id.slice(0, 8).toUpperCase()}
-                    status="processing"
-                    requestDate={formatDate(req.createdAt)}
-                    secondDateLabel="Expected by"
-                    secondDate={formatDate(expected)}
-                    daysElapsed={`${elapsedDays} day${elapsedDays === 1 ? "" : "s"}`}
-                    progress={progress}
-                    downloadUrl={null}
-                  />
-                );
-              })}
-            </div>
-          )}
-
-          {/* Approved */}
-          {approvedRequests.length > 0 && (
-            <div className="space-y-3">
-              <h5 className="text-sm font-semibold text-primary">Approved</h5>
-              {approvedRequests.map((req) => {
-                const elapsedDays = daysSince(req.createdAt);
-                const approvedOn = req.issuedDate || req.updatedAt || req.createdAt;
-                return (
-                  <CertificateRequestCard
-                    key={req.id}
-                    title={req.certificateType || "Certificate Request"}
-                    purpose={req.reason || "-"}
-                    requestId={req.id.slice(0, 8).toUpperCase()}
-                    status="ready"
-                    requestDate={formatDate(req.createdAt)}
-                    secondDateLabel="Approved on"
-                    secondDate={formatDate(approvedOn)}
-                    daysElapsed={`${elapsedDays} day${elapsedDays === 1 ? "" : "s"}`}
-                    downloadUrl={req.tcDocumentUrl}
-                  />
-                );
-              })}
-            </div>
-          )}
-
-          {/* Rejected */}
-          {rejectedRequests.length > 0 && (
-            <div className="space-y-3">
-              <h5 className="text-sm font-semibold text-red-700 dark:text-red-300">Rejected</h5>
-              {rejectedRequests.map((req) => {
-                const elapsedDays = daysSince(req.createdAt);
-                const rejectedOn = req.updatedAt || req.createdAt;
-                return (
-                  <CertificateRequestCard
-                    key={req.id}
-                    title={req.certificateType || "Certificate Request"}
-                    purpose={req.reason || "-"}
-                    requestId={req.id.slice(0, 8).toUpperCase()}
-                    status="rejected"
-                    requestDate={formatDate(req.createdAt)}
-                    secondDateLabel="Rejected on"
-                    secondDate={formatDate(rejectedOn)}
-                    daysElapsed={`${elapsedDays} day${elapsedDays === 1 ? "" : "s"}`}
-                    downloadUrl={null}
-                  />
-                );
-              })}
-            </div>
-          )}
+        <div className="p-5">
+          <ParentTimellyLoader preset="certificates" compact className="w-full" />
         </div>
+      ) : sorted.length === 0 ? (
+        <EmptyState icon={FileText} title={t("cert.noRequests")} description={t("cert.noRequestsDesc")} />
+      ) : (
+        <ul className="divide-y divide-line-subtle">
+          {sorted.map((req) => {
+            const st = STATUS[req.status] ?? STATUS.PENDING;
+            const Icon = st.icon;
+            const decided = req.status === "PENDING" ? null : req.issuedDate || req.updatedAt || null;
+            return (
+              <li key={req.id} className="flex gap-3 px-4 py-4 sm:px-6">
+                <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${st.tint}`}>
+                  <Icon size={18} />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-[15px] font-semibold text-fg">{typeLabel(req.certificateType)}</p>
+                    {req.status === "APPROVED" ? (
+                      <Stamp tone="green">{t(st.key)}</Stamp>
+                    ) : (
+                      <Badge tone={st.tone} dot>
+                        {t(st.key)}
+                      </Badge>
+                    )}
+                  </div>
+                  <p className="mt-0.5 text-xs text-fg-subtle">
+                    {t("cert.requestedOn", { date: formatDate(req.createdAt, locale) })}
+                    {decided && <> · {t(req.status === "APPROVED" ? "cert.approvedOn" : "cert.rejectedOn", { date: formatDate(decided, locale) })}</>}
+                  </p>
+                  {req.reason && <p className="mt-1.5 text-sm text-fg-muted">{req.reason}</p>}
+                  {req.status === "APPROVED" && req.tcDocumentUrl && (
+                    <a
+                      href={req.tcDocumentUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      download
+                      className={`${btnClass("primary", "sm")} mt-2.5 h-9`}
+                    >
+                      <Download size={15} />
+                      {t("cert.download")}
+                    </a>
+                  )}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
       )}
-    </div>
+    </Sheet>
   );
 }

@@ -58,9 +58,9 @@ describe("LoginForm", () => {
     });
   });
 
-  it("keeps admin signup link disabled", () => {
+  it("links new schools to the free trial page", () => {
     render(<LoginForm />);
-    const link = screen.getByRole("link", { name: /School Administrator/i });
-    expect(link).toHaveAttribute("href", "#");
+    const link = screen.getByRole("link", { name: /free trial/i });
+    expect(link).toHaveAttribute("href", "/trial");
   });
 });

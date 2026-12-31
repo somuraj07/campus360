@@ -23,7 +23,7 @@ export function WorkshopAndCertificatePanel({
       {/* 1. Select Workshop */}
       <div>
         <div className="flex items-center justify-between mb-3">
-          <span className="text-xs font-bold text-fg-subtle uppercase tracking-wider">
+          <span className="text-sm font-semibold text-fg">
             1. Select Workshop
           </span>
           <span className="text-xs text-primary border border-primary/30 bg-primary/10 px-2.5 py-1 rounded-full">
@@ -88,7 +88,7 @@ export function WorkshopAndCertificatePanel({
 
       {/* 2. Attach Certificate */}
       <div>
-        <span className="text-xs font-bold text-fg-subtle uppercase tracking-wider">
+        <span className="text-sm font-semibold text-fg">
           2. Attach Certificate
         </span>
         <label className="mt-3 block">

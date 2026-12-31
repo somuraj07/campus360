@@ -1,5 +1,6 @@
 import type { RefObject } from "react";
-import PrimaryButton from "../../../../common/PrimaryButton";
+import { Download, Upload } from "lucide-react";
+import { btnClass } from "../../../../common/ui";
 
 export function FeeStructureBulkUploadPanel({
   bulkInputRef,
@@ -23,7 +24,8 @@ export function FeeStructureBulkUploadPanel({
   onUpload: () => void;
 }) {
   return (
-    <div className="mb-4 space-y-3 rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-4">
+    <div className="space-y-4 rounded-2xl border border-line bg-elev-1 p-5">
+      <h2 className="text-[15px] font-semibold text-fg">Bulk upload from Excel</h2>
       <p className="text-sm text-fg-muted">
         One row per fee head. Use columns{" "}
         <span className="font-medium text-fg">ClassName</span>,{" "}
@@ -33,34 +35,29 @@ export function FeeStructureBulkUploadPanel({
         classes exactly.
       </p>
       <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-        <button
-          type="button"
-          onClick={onDownloadTemplate}
-          className="text-left text-sm text-emerald-700 dark:text-emerald-400 hover:text-emerald-700 dark:hover:text-emerald-300 hover:underline"
-        >
-          Download Excel template
+        <button type="button" onClick={onDownloadTemplate} className={btnClass("secondary", "sm")}>
+          <Download size={14} />
+          Download template
         </button>
-        <span className="hidden text-fg-faint sm:inline">·</span>
         <input
           ref={bulkInputRef}
           type="file"
           accept=".xlsx,.xls"
           onChange={(e) => setBulkFile(e.target.files?.[0] ?? null)}
-          className="w-full max-w-md text-sm text-fg-muted file:mr-3 file:rounded-lg file:border-0 file:bg-elev-2 file:px-3 file:py-2 file:text-sm file:text-fg"
+          className="w-full max-w-md text-sm text-fg-muted file:mr-3 file:rounded-lg file:border-0 file:bg-elev-2 file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-fg hover:file:bg-elev-3"
         />
       </div>
       <div className="flex flex-wrap gap-2">
-        <PrimaryButton
-          title={bulkUploading ? "Uploading..." : "Upload & apply"}
-          loading={bulkUploading}
-          onClick={onUpload}
-        />
+        <button type="button" onClick={onUpload} disabled={bulkUploading || !bulkFile} className={btnClass("primary")}>
+          <Upload size={15} />
+          {bulkUploading ? "Uploading…" : "Upload & apply"}
+        </button>
         {bulkFile ? (
           <span className="self-center text-xs text-fg-subtle">Selected: {bulkFile.name}</span>
         ) : null}
       </div>
       {bulkResult ? (
-        <div className="rounded-lg border border-line bg-well p-3 text-sm">
+        <div className="rounded-xl border border-line bg-surface p-4 text-sm">
           <p className="font-medium text-fg">
             Updated {bulkResult.updatedClasses} class{bulkResult.updatedClasses === 1 ? "" : "es"}.
           </p>

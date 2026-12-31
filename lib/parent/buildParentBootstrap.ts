@@ -70,7 +70,7 @@ function analyticsFromStudent(
         total: att30.total,
         absent: att30.absent,
         late: att30.late,
-        change: "+2.3%",
+        change: "", // not computed — never show a made-up trend
       },
       homework: {
         total: stats.homeworkTotal,
@@ -96,7 +96,7 @@ function analyticsFromStudent(
       present: att30.present,
       absent: att30.absent,
       late: att30.late,
-      change: "+2.3%",
+      change: "", // not computed — never show a made-up trend
     },
     homeworkTasks: [],
     recentUpdates: [],

@@ -223,79 +223,29 @@ describe("POST /api/payment/refund", () => {
     expect(mockCreateNotification).not.toHaveBeenCalled();
   });
 
-  it("returns 400 when a HyperPG payment has no gateway order id", async () => {
+  it("records a refund of a UPI payment and tells the school to send the money back itself", async () => {
     mockGetServerSession.mockResolvedValue(adminSession);
-    mockPaymentFindFirst.mockResolvedValue({
-      ...offlinePayment,
-      gateway: "HYPERPG",
-      transactionId: null,
-      hyperpgOrderId: null,
-    });
-    const res = await POST(request(validBody));
-    expect(res.status).toBe(400);
-    const json = await res.json();
-    expect(json.message).toMatch(/no gateway order id/i);
-  });
-
-  it("returns 500 when the HyperPG gateway is not configured", async () => {
-    mockGetServerSession.mockResolvedValue(adminSession);
-    mockPaymentFindFirst.mockResolvedValue({
-      ...offlinePayment,
-      gateway: "HYPERPG",
-      transactionId: "order_1",
-    });
-    mockSchoolSettingsFindUnique.mockResolvedValue(null);
-    const res = await POST(request(validBody));
-    expect(res.status).toBe(500);
-  });
-
-  it("returns 400 when the HyperPG refund call fails", async () => {
-    mockGetServerSession.mockResolvedValue(adminSession);
-    mockPaymentFindFirst.mockResolvedValue({
-      ...offlinePayment,
-      gateway: "HYPERPG",
-      transactionId: "order_1",
-    });
-    mockSchoolSettingsFindUnique.mockResolvedValue({
-      hyperpgMerchantId: "m1",
-      hyperpgApiKey: "k1",
-    });
-    (global.fetch as jest.Mock).mockResolvedValue({
-      ok: false,
-      status: 400,
-      text: async () => JSON.stringify({ error_message: "insufficient balance" }),
-    });
-    const res = await POST(request(validBody));
-    expect(res.status).toBe(400);
-    const json = await res.json();
-    expect(json.message).toBe("insufficient balance");
-    expect(mockExecuteRawUnsafe).not.toHaveBeenCalled();
-  });
-
-  it("processes a successful HyperPG refund and updates the student fee", async () => {
-    mockGetServerSession.mockResolvedValue(adminSession);
-    mockPaymentFindFirst.mockResolvedValue({
-      ...offlinePayment,
-      gateway: "HYPERPG",
-      transactionId: "order_1",
-    });
-    mockSchoolSettingsFindUnique.mockResolvedValue({
-      hyperpgMerchantId: "m1",
-      hyperpgApiKey: "k1",
-    });
-    (global.fetch as jest.Mock).mockResolvedValue({
-      ok: true,
-      text: async () => JSON.stringify({ status: "SUCCESS" }),
-    });
+    mockPaymentFindFirst.mockResolvedValue({ ...offlinePayment, gateway: "UPI_ONLINE", transactionId: "TMLabc" });
 
     const res = await POST(request(validBody));
     expect(res.status).toBe(201);
     const json = await res.json();
-    expect(json.message).toMatch(/refund initiated with payment gateway/i);
+    expect(json.message).toMatch(/send .*200 back to the parent/i);
+    // UPI has no refund API: nothing is called out to.
+    expect(global.fetch).not.toHaveBeenCalled();
     expect(mockStudentFeeUpdate).toHaveBeenCalledWith({
       where: { studentId: "stu1" },
       data: { amountPaid: 300, remainingFee: 700 },
     });
+  });
+
+  it("treats a payment made through the old gateway the same way", async () => {
+    mockGetServerSession.mockResolvedValue(adminSession);
+    mockPaymentFindFirst.mockResolvedValue({ ...offlinePayment, gateway: "HYPERPG", transactionId: "order_1" });
+    const res = await POST(request(validBody));
+    expect(res.status).toBe(201);
+    expect((await res.json()).message).toMatch(/back to the parent/i);
+    expect(global.fetch).not.toHaveBeenCalled();
   });
 
   it("scales per-head allocations proportionally when the payment had fee-head allocations", async () => {

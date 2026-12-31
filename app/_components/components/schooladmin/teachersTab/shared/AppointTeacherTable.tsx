@@ -1,5 +1,6 @@
+import { InitialsAvatar } from "../../../common/ui";
 import { Pencil, Trash2 } from "lucide-react";
-import { DEFAULT_AVATAR, type AppointmentRow } from "./appointTeacherTypes";
+import type { AppointmentRow } from "./appointTeacherTypes";
 
 export function AppointTeacherTable({
   appointments,
@@ -13,60 +14,53 @@ export function AppointTeacherTable({
   onRemove: (classId: string) => void;
 }) {
   return (
-    <div className="hidden md:block overflow-x-auto">
-      <div className="min-w-[600px] p-4 sm:p-6">
-        <table className="w-full text-sm">
-          <thead className="text-fg-muted">
-            <tr>
-              <th className="text-left py-2">Class</th>
-              <th className="text-left py-2">Teacher</th>
-              <th className="text-left py-2">Email</th>
-              <th className="text-right py-2">Actions</th>
+    <div className="hidden overflow-x-auto md:block">
+      <table className="w-full min-w-[600px] text-left text-sm">
+        <thead className="border-b border-line bg-well text-[11px] font-semibold uppercase tracking-wider text-fg-subtle">
+          <tr>
+            <th className="px-5 py-2.5">Class</th>
+            <th className="px-3 py-2.5">Class teacher</th>
+            <th className="px-3 py-2.5">Email</th>
+            <th className="px-5 py-2.5">
+              <span className="sr-only">Actions</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-line-subtle">
+          {appointments.map((item) => (
+            <tr key={item.classId} className="transition-colors hover:bg-elev-2">
+              <td className="px-5 py-3 font-semibold text-fg">{item.className}</td>
+              <td className="px-3 py-3">
+                <span className="flex items-center gap-2.5">
+                  <InitialsAvatar name={item.teacherName} src={item.avatar || null} size="sm" />
+                  <span className="text-fg">{item.teacherName}</span>
+                </span>
+              </td>
+              <td className="px-3 py-3 text-fg-muted">{item.teacherEmail}</td>
+              <td className="px-5 py-3">
+                <div className="flex justify-end gap-0.5">
+                  <button type="button" onClick={() => onEdit(item)} className={ROW_BTN} title="Change teacher" aria-label={`Change teacher for ${item.className}`}>
+                    <Pencil size={15} />
+                  </button>
+                  <button
+                    type="button"
+                    disabled={removingId === item.classId}
+                    onClick={() => onRemove(item.classId)}
+                    className={`${ROW_BTN} hover:!bg-red-500/10 hover:!text-red-600`}
+                    title="Remove"
+                    aria-label={`Remove class teacher for ${item.className}`}
+                  >
+                    <Trash2 size={15} />
+                  </button>
+                </div>
+              </td>
             </tr>
-          </thead>
-
-          <tbody>
-            {appointments.map((item) => (
-              <tr key={item.classId} className="border-t border-line">
-                <td className="py-3">{item.className}</td>
-
-                <td className="py-3 flex items-center gap-2">
-                  <img
-                    src={item.avatar} alt={item.teacherName}
-                    className="w-7 h-7 rounded-full"
-                    onError={(e) => {
-                      e.currentTarget.src = DEFAULT_AVATAR;
-                    }}
-                  />
-                  {item.teacherName}
-                </td>
-
-                <td className="py-3 text-fg-muted">
-                  {item.teacherEmail}
-                </td>
-
-                <td className="py-3 text-right">
-                  <div className="flex justify-end gap-3">
-                    <button onClick={() => onEdit(item)}>
-                      <Pencil
-                        size={16}
-                        className="text-primary hover:text-primary"
-                      />
-                    </button>
-
-                    <button
-                      disabled={removingId === item.classId}
-                      onClick={() => onRemove(item.classId)}
-                    >
-                      <Trash2 size={16} className="text-red-700 dark:text-red-400" />
-                    </button>
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }
+
+const ROW_BTN =
+  "inline-flex h-8 w-8 items-center justify-center rounded-lg text-fg-subtle transition-colors hover:bg-elev-3 hover:text-fg disabled:opacity-40";

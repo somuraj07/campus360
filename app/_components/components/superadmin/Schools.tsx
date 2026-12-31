@@ -51,6 +51,9 @@ export interface SchoolRow {
   teacherCount: number;
   classCount: number;
   turnover: number;
+  /** Brand colours ("#rrggbb"); null = default theme. */
+  themePrimary?: string | null;
+  themeAccent?: string | null;
   admin: {
     id: string;
     name: string;
@@ -68,6 +71,7 @@ type SchoolsProps = {
 
 export default function Schools({ variant = "default" }: SchoolsProps) {
   const {
+    patchSchool,
     schools,
     loading,
     error,
@@ -194,7 +198,19 @@ export default function Schools({ variant = "default" }: SchoolsProps) {
                       <div className="flex min-w-0 items-center gap-3">
                         <InitialsAvatar name={s.name} />
                         <div className="min-w-0">
-                          <p className="truncate font-semibold text-fg">{s.name}</p>
+                          <p className="flex items-center gap-2 font-semibold text-fg">
+                            <span className="truncate">{s.name}</span>
+                            {s.themePrimary || s.themeAccent ? (
+                              <span
+                                className="inline-flex shrink-0 overflow-hidden rounded-full ring-1 ring-line"
+                                title="Custom brand colours"
+                                aria-label="Custom brand colours"
+                              >
+                                <span className="h-3 w-3" style={{ background: s.themePrimary ?? "#1e3a5f" }} />
+                                <span className="h-3 w-1.5" style={{ background: s.themeAccent ?? "#d4af37" }} />
+                              </span>
+                            ) : null}
+                          </p>
                           <p className="truncate text-xs text-fg-subtle">{s.location || s.address || "—"}</p>
                         </div>
                       </div>
@@ -302,6 +318,11 @@ export default function Schools({ variant = "default" }: SchoolsProps) {
         onRequestDelete={(s) => {
           setSelected(null);
           requestDelete(s);
+        }}
+        onThemeSaved={(id, config) => {
+          const patch = { themePrimary: config.light.primary, themeAccent: config.light.accent };
+          patchSchool(id, patch);
+          setSelected((cur) => (cur && cur.id === id ? { ...cur, ...patch } : cur));
         }}
       />
 

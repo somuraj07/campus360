@@ -1,7 +1,7 @@
 "use client";
 
-import { Search, Calendar, FileText, Plus } from "lucide-react";
-import { SaPageHeader, TextInput, Badge, btnClass } from "../../common/ui";
+import { Search, Plus } from "lucide-react";
+import { SaPageHeader, Segmented, TextInput, btnClass } from "../../common/ui";
 
 function getCurrentAcademicYearStart(): number {
   const now = new Date();
@@ -60,12 +60,12 @@ export default function TeacherAuditHeader({
     onAcademicYearChange(nextYear);
   };
   return (
-    <div className="space-y-5">
-      <SaPageHeader
-        eyebrow="Staff"
-        title="Teacher Audit & Appraisal"
-        description="Track performance, acknowledge achievements, and identify areas for improvement."
-        actions={
+    <SaPageHeader
+      eyebrow="Staff"
+      title="Teacher audit"
+      description={`Recognise achievements and record concerns · ${recordCount} record${recordCount === 1 ? "" : "s"} in ${academicYear}`}
+      actions={
+        <div className="flex w-full flex-col gap-2 sm:flex-row sm:items-center md:w-auto">
           <TextInput
             icon={Search}
             type="search"
@@ -74,41 +74,22 @@ export default function TeacherAuditHeader({
             onKeyDown={(e) => e.key === "Enter" && onSearchSubmit?.()}
             placeholder={placeholder}
             aria-label="Search teacher"
-            className="h-10 md:w-72"
+            className="h-10 sm:w-56"
           />
-        }
-      />
-
-      <div className="flex flex-col gap-3 rounded-2xl border border-line bg-elev-1 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="mr-1 inline-flex items-center gap-2 text-[13px] font-medium text-fg-subtle">
-            <Calendar size={15} className="text-primary" />
-            Academic year
-          </span>
-          {years.map((y) => {
-            const active = academicYear === y.value;
-            return (
-              <button
-                key={y.value}
-                type="button"
-                aria-pressed={active}
-                onClick={() => onAcademicYearChange(y.value)}
-                className={btnClass(active ? "primary" : "secondary", "sm")}
-              >
-                {y.label}
-              </button>
-            );
-          })}
-          <button type="button" onClick={handleNewYear} className={btnClass("ghost", "sm")}>
-            <Plus size={14} />
-            New Year
-          </button>
+          <div className="flex items-center gap-1.5">
+            <Segmented
+              value={academicYear}
+              onChange={onAcademicYearChange}
+              options={years.map((y) => ({ value: y.value, label: y.label }))}
+              className="max-w-full overflow-x-auto"
+            />
+            <button type="button" onClick={handleNewYear} className={btnClass("ghost", "sm")} title="Start the next academic year">
+              <Plus size={14} />
+              <span className="sr-only sm:not-sr-only">New year</span>
+            </button>
+          </div>
         </div>
-        <Badge tone="navy">
-          <FileText size={13} />
-          {recordCount} record{recordCount !== 1 ? "s" : ""}
-        </Badge>
-      </div>
-    </div>
+      }
+    />
   );
 }

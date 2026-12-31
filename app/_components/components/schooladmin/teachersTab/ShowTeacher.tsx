@@ -83,10 +83,19 @@ const ShowTeacher = ({ teacher, onClose, onEdit }: Props) => {
 
                     {/* Top Profile */}
                     <div className="flex items-center gap-6">
-                        <img
-                            src={teacher.avatar} alt={teacher.name ?? "Teacher"}
-                            className="w-20 h-20 rounded-2xl object-cover border border-line"
-                        />
+                        {teacher.avatar ? (
+                            <img
+                                src={teacher.avatar} alt={teacher.name ?? "Teacher"}
+                                className="w-20 h-20 rounded-2xl object-cover border border-line"
+                            />
+                        ) : (
+                            <span
+                                aria-hidden
+                                className="flex h-20 w-20 items-center justify-center rounded-2xl bg-primary/10 text-2xl font-semibold text-primary"
+                            >
+                                {(teacher.name || "?").split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase()).join("")}
+                            </span>
+                        )}
 
                         <div>
                             <h3 className="text-xl font-bold text-fg">

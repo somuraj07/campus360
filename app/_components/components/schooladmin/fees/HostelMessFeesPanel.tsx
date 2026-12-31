@@ -1,10 +1,9 @@
 "use client";
 
-import { ChevronDown, Sparkles } from "lucide-react";
-import PrimaryButton from "../../common/PrimaryButton";
+import { BedDouble, ChevronDown, UtensilsCrossed } from "lucide-react";
 import type { Class, ExtraFee } from "./types";
 import { classLabel, patchTargetId, scopeLabel, useHostelMessFeesState, SingleClassMessEditor, StatPill, DuplicateWarningBanner, HostelMessTableSection } from "./shared/hostel-mess";
-import { fieldClass, fieldLabelClass } from "../../common/ui";
+import { Alert, Panel, btnClass, fieldClass, fieldLabelClass } from "../../common/ui";
 
 const inputClass = fieldClass;
 
@@ -56,60 +55,49 @@ export default function HostelMessFeesPanel(props: HostelMessFeesPanelProps) {
   } = useHostelMessFeesState({ classes, extraFees, schoolResidencyHeadName, classHeadName, onSuccess });
 
   return (
-    <section className="space-y-6">
-      <header className="rounded-2xl border border-line bg-gradient-to-br from-white/[0.07] to-transparent p-5 sm:p-6">
-        <h3 className="text-lg font-semibold tracking-tight text-fg">School & class fee catalog</h3>
-        <p className="mt-2 max-w-3xl text-sm leading-relaxed text-fg-muted">
-          Set hostel fee once for the whole school. Use the mess fee dropdown to edit one class or open
-          the full table for all classes.
-        </p>
-      </header>
-
-      <div className="max-w-md rounded-2xl border border-amber-500/20 bg-amber-500/[0.06] p-5">
-        <h4 className="text-sm font-semibold text-amber-800 dark:text-amber-100">{schoolResidencyHeadName}</h4>
-        <p className="mt-0.5 text-xs text-fg-subtle">School-wide · hostellers only</p>
+    <section className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[320px_minmax(0,1fr)]">
+      <Panel title={schoolResidencyHeadName} description="School-wide · hostellers only" icon={BedDouble}>
         {schoolScopeMismatch && (
-          <p className="mt-3 rounded-lg border border-amber-500/30 bg-well px-3 py-2 text-xs text-amber-800 dark:text-amber-100">
-            Not limited to hostellers yet ({scopeLabel(schoolHead.lump?.residencyScope)}).
-          </p>
+          <div className="mb-4">
+            <Alert tone="warning">Not limited to hostellers yet ({scopeLabel(schoolHead.lump?.residencyScope)}).</Alert>
+          </div>
         )}
-        <div className="mt-4">
-          <label className={labelClass} htmlFor="school-residency-fee-amount">
-            Combined amount (₹)
-          </label>
-          <input
-            id="school-residency-fee-amount"
-            type="number"
-            value={schoolAmount}
-            onChange={(e) => setSchoolAmount(e.target.value)}
-            className={inputClass}
-            placeholder="e.g. 50000"
-          />
-        </div>
-        <div className="mt-4">
-          <PrimaryButton
-            title={schoolSaving ? "Saving…" : patchTargetId(schoolHead) ? "Update hostel fee" : "Save hostel fee"}
-            loading={schoolSaving}
-            onClick={saveSchoolHead}
-          />
-        </div>
-      </div>
+        <label className={labelClass} htmlFor="school-residency-fee-amount">
+          Combined amount (₹)
+        </label>
+        <input
+          id="school-residency-fee-amount"
+          type="number"
+          value={schoolAmount}
+          onChange={(e) => setSchoolAmount(e.target.value)}
+          className={`${inputClass} tabular-nums`}
+          placeholder="e.g. 50000"
+        />
+        <button
+          type="button"
+          onClick={saveSchoolHead}
+          disabled={schoolSaving}
+          className={`${btnClass("primary")} mt-4 w-full`}
+        >
+          {schoolSaving ? "Saving…" : patchTargetId(schoolHead) ? "Update hostel fee" : "Save hostel fee"}
+        </button>
+      </Panel>
 
-      <div className="overflow-hidden rounded-2xl border border-sky-500/20 bg-gradient-to-b from-sky-500/[0.08] to-elev-2 shadow-card shadow-black/20">
-        <div className="border-b border-line px-5 py-5 sm:px-6">
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-            <div>
-              <h4 className="flex items-center gap-2 text-lg font-semibold text-fg">
-                <Sparkles className="h-5 w-5 text-sky-700 dark:text-sky-400" />
-                {classHeadName} — all classes
-              </h4>
-              <p className="mt-1 text-sm text-fg-muted">
-                Day scholars · combined total → 2 installments per class
-              </p>
+      <div className="min-w-0 overflow-hidden rounded-2xl border border-line bg-elev-1">
+        <div className="border-b border-line px-5 py-4">
+          <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
+            <div className="flex min-w-0 items-start gap-3">
+              <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                <UtensilsCrossed size={16} />
+              </span>
+              <div className="min-w-0">
+                <h2 className="text-[15px] font-semibold text-fg">{classHeadName} — by class</h2>
+                <p className="mt-0.5 text-xs text-fg-subtle">Day scholars · combined total, split into 2 installments per class</p>
+              </div>
             </div>
             <div className="flex flex-wrap gap-2">
               <StatPill label="Classes" value={String(sortedClasses.length)} />
-              <StatPill label="Configured" value={`${configuredCount}`} tone="sky" />
+              <StatPill label="Configured" value={`${configuredCount}`} />
               <StatPill
                 label="To save"
                 value={String(pendingChangeCount)}
@@ -118,7 +106,7 @@ export default function HostelMessFeesPanel(props: HostelMessFeesPanelProps) {
               <StatPill
                 label="Duplicates"
                 value={String(duplicateRowCount)}
-                tone={duplicateRowCount > 0 ? "amber" : "ok"}
+                tone={duplicateRowCount > 0 ? "amber" : undefined}
               />
             </div>
           </div>
@@ -133,9 +121,9 @@ export default function HostelMessFeesPanel(props: HostelMessFeesPanelProps) {
             tableSaving={tableSaving}
           />
 
-          <div className="mt-5 max-w-md">
+          <div className="mt-4 max-w-md">
             <label className={labelClass} htmlFor="mess-class-view">
-              View classes
+              Edit
             </label>
             <div className="relative">
               <select
@@ -149,7 +137,7 @@ export default function HostelMessFeesPanel(props: HostelMessFeesPanelProps) {
                 disabled={tableSaving || sortedClasses.length === 0}
                 className={`${inputClass} appearance-none pr-10 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50`}
               >
-                <option value="">— Hidden —</option>
+                <option value="">Choose a class…</option>
                 <option value="all">All classes (table)</option>
                 {sortedClasses.map((c) => (
                   <option key={c.id} value={c.id}>
@@ -162,7 +150,7 @@ export default function HostelMessFeesPanel(props: HostelMessFeesPanelProps) {
             </div>
             <p className="mt-1.5 text-xs text-fg-subtle">
               {classView === "closed"
-                ? "Class list is hidden. Pick a class or open the full table."
+                ? "Pick one class, or open the table to edit every class at once."
                 : classView === "all"
                   ? "Editing all classes in the table below."
                   : `Editing ${selectedClass ? classLabel(selectedClass) : "class"}.`}
@@ -215,17 +203,15 @@ export default function HostelMessFeesPanel(props: HostelMessFeesPanelProps) {
               Showing {filteredClasses.length} of {sortedClasses.length} classes · only changed rows
               are saved
             </p>
-            <PrimaryButton
-              title={
+            <button type="button" onClick={saveAllClassAmounts} disabled={tableSaving} className={btnClass("primary")}>
+              {
                 tableSaving
                   ? "Saving…"
                   : pendingChangeCount > 0
                     ? `Save ${pendingChangeCount} class(es)`
                     : "Save all class mess fees"
               }
-              loading={tableSaving}
-              onClick={saveAllClassAmounts}
-            />
+            </button>
           </div>
           )}
         </div>

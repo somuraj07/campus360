@@ -1,76 +1,70 @@
-import { CheckCircle, Clock, IndianRupee } from "lucide-react";
+"use client";
+
+import { Info } from "lucide-react";
 import type { ParentFeesPayload } from "@/lib/parent/loadParentPortal";
+import { Alert } from "../../../common/ui";
+import { Meter, Stamp } from "../../kit/diary";
 import { formatRupee } from "./parentFeesHelpers";
+import { useParentT } from "@/app/_components/i18n/parent/ParentI18n";
 
-function SummaryStat({
-  label,
-  value,
-  valueClass = "text-fg",
-}: {
-  label: string;
-  value: string;
-  valueClass?: string;
-}) {
-  return (
-    <div className="bg-elev-1 rounded-xl p-3 sm:p-4 border border-line min-w-0">
-      <p className="text-[10px] sm:text-xs text-fg-muted uppercase tracking-wider truncate">{label}</p>
-      <p className={`text-lg sm:text-xl font-bold mt-1 truncate ${valueClass}`}>{value}</p>
-    </div>
-  );
-}
-
+/** The year's fee as a receipt: what's left to pay, how far along it is, and the figures behind it. */
 export function FeeSummarySection({ fee, progress }: { fee: ParentFeesPayload; progress: number }) {
+  const { t } = useParentT();
+  const cleared = fee.remainingFee <= 0;
+  const concession = Math.max(0, (fee.totalFee || 0) - (fee.finalFee || 0));
+  const lines = [
+    { label: t("fee.totalFee"), value: formatRupee(fee.totalFee) },
+    ...(concession > 0 ? [{ label: t("fee.concession"), value: `− ${formatRupee(concession)}` }] : []),
+    { label: t("fee.payable"), value: formatRupee(fee.finalFee) },
+    { label: t("fee.paid"), value: formatRupee(fee.amountPaid), tone: "text-success" },
+  ];
   return (
-    <section className="glass-card rounded-2xl p-4 sm:p-6 space-y-4">
-      <h3 className="text-base sm:text-lg font-semibold text-fg flex items-center gap-2">
-        <IndianRupee className="w-5 h-5 text-primary shrink-0" />
-        Fee Summary
-      </h3>
+    <div className="space-y-4">
+      <section className="grid overflow-hidden rounded-2xl border border-line bg-elev-1 md:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
+        <div className="relative p-5 sm:p-8">
+          <p className="text-[13px] text-fg-subtle">{cleared ? t("fee.thisYear") : t("fee.outstanding")}</p>
+          <div className="mt-2 flex flex-wrap items-center gap-x-6 gap-y-3">
+            <p className="font-display text-[40px] font-medium leading-none tracking-tight text-fg tabular-nums sm:text-[56px]">
+              {cleared ? formatRupee(fee.amountPaid) : formatRupee(fee.remainingFee)}
+            </p>
+            {cleared && (
+              <Stamp tone="green" size="lg">
+                {t("fee.allPaid")}
+              </Stamp>
+            )}
+          </div>
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-4">
-        <SummaryStat label="Total Fee" value={formatRupee(fee.totalFee)} />
-        <SummaryStat label="Final Fee" value={formatRupee(fee.finalFee)} valueClass="text-primary" />
-        <SummaryStat label="Paid" value={formatRupee(fee.amountPaid)} valueClass="text-emerald-700 dark:text-emerald-400" />
-        <SummaryStat label="Remaining" value={formatRupee(fee.remainingFee)} />
-      </div>
+          <div className="mt-8 max-w-xl">
+            <Meter pct={progress} tone="success" className="h-2.5" />
+            <p className="mt-2 text-xs text-fg-subtle tabular-nums">
+              {t("fee.paidOf", { paid: formatRupee(fee.amountPaid), total: formatRupee(fee.finalFee) })} · {Math.round(progress)}%
+            </p>
+          </div>
+        </div>
 
-      <div>
-        <div className="flex justify-between text-xs sm:text-sm mb-2 gap-2">
-          <span className="text-fg-muted">Payment progress</span>
-          <span className="text-fg font-medium text-right">
-            {formatRupee(fee.amountPaid)} / {formatRupee(fee.finalFee)}
+        {/* The receipt's tally column */}
+        <dl className="border-t border-dashed border-line-strong bg-well px-5 py-4 font-mono text-[13px] sm:px-8 md:border-l md:border-t-0 md:py-6">
+          {lines.map((l) => (
+            <div key={l.label} className="flex items-baseline justify-between gap-4 py-1.5">
+              <dt className="min-w-0 truncate font-sans text-fg-subtle">{l.label}</dt>
+              <dd className={`shrink-0 tabular-nums ${l.tone ?? "text-fg"}`}>{l.value}</dd>
+            </div>
+          ))}
+          <div className="mt-2 flex items-baseline justify-between gap-4 border-t border-dashed border-line-strong pt-3">
+            <dt className="font-sans font-medium text-fg">{t("fee.due")}</dt>
+            <dd className="shrink-0 text-[15px] font-semibold tabular-nums text-fg">{formatRupee(Math.max(0, fee.remainingFee))}</dd>
+          </div>
+        </dl>
+      </section>
+
+      {!cleared && (
+        <Alert tone="info">
+          <span className="flex items-start gap-2">
+            <Info size={16} className="mt-0.5 shrink-0" />
+            <span>{t("fee.payAtOffice")}</span>
           </span>
-        </div>
-        <div className="h-2.5 sm:h-3 bg-elev-2 rounded-full overflow-hidden">
-          <div
-            className="h-full bg-linear-to-r from-primary to-emerald-500 rounded-full transition-[width] duration-500 ease-out"
-            style={{ width: `${progress}%` }}
-          />
-        </div>
-      </div>
-
-      {fee.remainingFee <= 0 ? (
-        <div className="flex items-center gap-3 p-3 sm:p-4 rounded-xl bg-emerald-500/20 border border-emerald-500/30">
-          <CheckCircle className="w-7 h-7 sm:w-8 sm:h-8 text-emerald-700 dark:text-emerald-400 shrink-0" />
-          <div className="min-w-0">
-            <p className="font-semibold text-fg text-sm sm:text-base">All fees paid</p>
-            <p className="text-xs sm:text-sm text-fg-muted">No outstanding balance on your account.</p>
-          </div>
-        </div>
-      ) : (
-        <div className="flex items-start gap-3 p-3 sm:p-4 rounded-xl bg-amber-500/10 border border-amber-500/20">
-          <Clock className="w-5 h-5 text-amber-700 dark:text-amber-400 shrink-0 mt-0.5" />
-          <div className="min-w-0">
-            <p className="font-medium text-fg text-sm sm:text-base">
-              Outstanding: {formatRupee(fee.remainingFee)}
-            </p>
-            <p className="text-xs sm:text-sm text-fg-muted mt-1">
-              Online payment is not enabled yet. Please pay at the school office — payments
-              appear here once recorded by the admin.
-            </p>
-          </div>
-        </div>
+        </Alert>
       )}
-    </section>
+    </div>
   );
 }

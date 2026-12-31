@@ -35,15 +35,17 @@ jest.mock("@/lib/db", () => ({
   },
 }));
 
-// HYPERPG_MERCHANT_ID/HYPERPG_API_KEY are read once at module load with no DB
-// fallback, so this module must be required fresh after the env is set.
-process.env.HYPERPG_MERCHANT_ID = "merchant1";
-process.env.HYPERPG_API_KEY = "key1";
-let POST: typeof import("@/app/api/parent/subscription/create-order/route").POST;
-beforeAll(() => {
-  jest.resetModules();
-  POST = require("@/app/api/parent/subscription/create-order/route").POST;
-});
+// Parent subscriptions are paid to the platform's own UPI account.
+const mockPlatformUpiProblem = jest.fn();
+const mockCreateUpiPayment = jest.fn();
+jest.mock("@/lib/payments/upi/client", () => ({
+  platformUpiProblem: () => mockPlatformUpiProblem(),
+  getPlatformUpi: () => ({ createPayment: (...args: unknown[]) => mockCreateUpiPayment(...args) }),
+}));
+
+import { POST } from "@/app/api/parent/subscription/create-order/route";
+
+const upiPayment = { id: "upi1", status: "pending", amount: 200, payAmount: 200.42 };
 
 function makeRequest(body: unknown) {
   return new Request("http://localhost/api/parent/subscription/create-order", {
@@ -67,7 +69,8 @@ describe("POST /api/parent/subscription/create-order", () => {
     mockGetServerSession.mockReset();
     mockStudentFindUnique.mockReset();
     mockPaymentCreate.mockReset();
-    global.fetch = jest.fn();
+    mockPlatformUpiProblem.mockReset().mockReturnValue(null);
+    mockCreateUpiPayment.mockReset().mockResolvedValue(upiPayment);
   });
 
   it("returns 401 when the session isn't a student", async () => {
@@ -100,34 +103,48 @@ describe("POST /api/parent/subscription/create-order", () => {
     expect(res.status).toBe(400);
   });
 
-  it("returns 500 when the gateway session call fails", async () => {
+  it("returns 503 when the platform UPI account isn't configured", async () => {
     mockGetServerSession.mockResolvedValue(studentSession);
     mockStudentFindUnique.mockResolvedValue(studentRow);
-    (global.fetch as jest.Mock).mockResolvedValue({
-      ok: false,
-      status: 401,
-      text: async () => JSON.stringify({ error_message: "bad credentials" }),
-    });
+    mockPlatformUpiProblem.mockReturnValue("UPI_ID is not set");
     const res = await POST(makeRequest({}));
-    expect(res.status).toBe(500);
+    expect(res.status).toBe(503);
+    expect(mockCreateUpiPayment).not.toHaveBeenCalled();
+    expect(mockPaymentCreate).not.toHaveBeenCalled();
   });
 
-  it("creates a pending subscription payment and returns the payment URL", async () => {
+  it("returns 503 when the UPI payment can't be created", async () => {
     mockGetServerSession.mockResolvedValue(studentSession);
     mockStudentFindUnique.mockResolvedValue(studentRow);
-    (global.fetch as jest.Mock).mockResolvedValue({
-      ok: true,
-      text: async () =>
-        JSON.stringify({ id: "hp1", payment_links: { web: "https://pay.example.com/hp1" } }),
-    });
-    mockPaymentCreate.mockResolvedValue({ id: "pay1" });
+    mockCreateUpiPayment.mockRejectedValue(new Error("NO_FREE_AMOUNT"));
     const res = await POST(makeRequest({}));
+    expect(res.status).toBe(503);
+    expect(mockPaymentCreate).not.toHaveBeenCalled();
+  });
+
+  it("charges the school's configured price, ignoring an amount in the request", async () => {
+    mockGetServerSession.mockResolvedValue(studentSession);
+    mockStudentFindUnique.mockResolvedValue(studentRow);
+    mockPaymentCreate.mockResolvedValue({ id: "pay1" });
+    const res = await POST(makeRequest({ amount: 1 }));
     expect(res.status).toBe(200);
     const json = await res.json();
-    expect(json.payment_url).toBe("https://pay.example.com/hp1");
-    expect(mockPaymentCreate).toHaveBeenCalledWith(
-      expect.objectContaining({ data: expect.objectContaining({ purpose: "PARENT_SUBSCRIPTION" }) })
+    expect(json.gateway).toBe("UPI_ONLINE");
+    expect(json.amount).toBe(200);
+    expect(json.payment).toEqual(upiPayment);
+    expect(mockCreateUpiPayment).toHaveBeenCalledWith(
+      expect.objectContaining({ amount: 200, orderId: json.order_id, metadata: expect.objectContaining({ purpose: "PARENT_SUBSCRIPTION" }) })
     );
+    expect(mockPaymentCreate).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        purpose: "PARENT_SUBSCRIPTION",
+        gateway: "UPI_ONLINE",
+        status: "PENDING",
+        upiPaymentId: "upi1",
+        upiPayAmount: 200.42,
+        transactionId: json.order_id,
+      }),
+    });
   });
 
   it("returns 500 when the database throws", async () => {

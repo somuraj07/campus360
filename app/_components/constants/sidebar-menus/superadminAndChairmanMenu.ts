@@ -9,6 +9,7 @@ import {
     LogOut,
     LayoutDashboard,
     DollarSign,
+    KeyRound,
     Settings,
 } from "lucide-react";
 import { SidebarItem } from "../../types/sidebar";
@@ -58,6 +59,14 @@ export const SUPERADMIN_SIDEBAR_ITEMS: SidebarItem[] = [
         href: "/superadmin?tab=subscriptions",
         tab: "subscriptions",
         icon: Settings2,
+        permission: Permission.SCHOOLS,
+    },
+    {
+        label: "Trials & Plans",
+        mobileLabel: "Trials",
+        href: "/superadmin?tab=trials",
+        tab: "trials",
+        icon: KeyRound,
         permission: Permission.SCHOOLS,
     },
     {

@@ -19,7 +19,7 @@ export function NamePositionStylePanel({
 }) {
   return (
     <div>
-      <span className="text-xs font-bold text-fg-subtle uppercase tracking-wider">
+      <span className="text-sm font-semibold text-fg">
         3. Name Position & Style
       </span>
       <p className="mt-2 text-xs text-fg-subtle mb-3">

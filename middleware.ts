@@ -3,6 +3,7 @@ import type { NextRequest } from "next/server";
 import { getToken } from "next-auth/jwt";
 import { rateLimit, rateLimitKey } from "@/lib/rateLimit";
 import { buildCsp, generateNonce } from "@/lib/security/csp";
+import { LOCKED_API_ALLOWLIST, LOCKED_PAGE_PREFIXES, isAccessOver, matchesPrefix } from "@/lib/billing/access";
 
 // Public, unauthenticated pages (see PRODUCTION_READINESS.md's rate-limiting
 // finding): no session gates these, so they're the ones most exposed to
@@ -47,8 +48,37 @@ async function logApiRequest(request: NextRequest, pathname: string) {
   );
 }
 
+/**
+ * Plan gate: once a school's trial or paid period has ended (JWT `accessEndsAt`, kept in sync by
+ * the jwt callback), every user of that school is sent to /subscription and their API calls get
+ * 402, except sign-in/out and buying a plan. Reads the JWT only (no DB hit). Requests without a
+ * session, Super Admins and schools with no end date pass straight through — this gates billing,
+ * it is not authentication (route handlers still do that).
+ */
+async function planGate(request: NextRequest, pathname: string): Promise<NextResponse | null> {
+  const isApi = pathname.startsWith("/api/");
+  if (isApi ? matchesPrefix(pathname, LOCKED_API_ALLOWLIST) : !matchesPrefix(pathname, LOCKED_PAGE_PREFIXES)) return null;
+  let token: Awaited<ReturnType<typeof getToken>> = null;
+  try {
+    token = await getToken({ req: request });
+  } catch {
+    return null;
+  }
+  if (!token || token.role === "SUPERADMIN" || !isAccessOver(token.accessEndsAt)) return null;
+  if (isApi) {
+    return NextResponse.json(
+      { message: "Your school's plan has ended. Please renew to continue.", code: "SUBSCRIPTION_REQUIRED" },
+      { status: 402, headers: { "Cache-Control": "private, no-store" } }
+    );
+  }
+  return NextResponse.redirect(new URL("/subscription", request.url));
+}
+
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
+
+  const locked = await planGate(request, pathname);
+  if (locked) return locked;
 
   if (
     request.method === "GET" &&
