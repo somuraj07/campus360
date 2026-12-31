@@ -6,6 +6,7 @@ import { useMarksEntryColumns } from "./useMarksEntryColumns";
 import { sortRowsSavedFirst, useMarksSaveAll } from "./useMarksSaveAll";
 import { useMarksClassesMetadata } from "./useMarksClassesMetadata";
 import { useMarksRowMutators } from "./useMarksRowMutators";
+import { initialsAvatar } from "@/app/_components/constants/images";
 
 /**
  * All state, effects, and handlers for the marks-entry sub-tab of Marks.tsx.
@@ -186,7 +187,7 @@ export function useMarksEntryState() {
       const newRows: StudentRow[] = students
         .map((s) => {
           const name = s.user?.name ?? "Student";
-          const fallbackAvatar = `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&size=40&background=4ade80&color=fff`;
+          const fallbackAvatar = initialsAvatar(name);
           const mark = markByStudent[s.id];
           const isAbsent = mark?.grade === "AB";
           const rowMax =

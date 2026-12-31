@@ -17,6 +17,7 @@ import {
   setTeacherStudentLeavesCache,
   type TeacherStudentLeave,
 } from "@/lib/teacher/loadTeacherFastTabs";
+import { initialsAvatar } from "@/app/_components/constants/images";
 
 type StudentLeaveItem = TeacherStudentLeave;
 
@@ -232,7 +233,7 @@ export default function StudentLeave() {
             const classLabel = leave.student?.class
               ? `${leave.student.class.name}${leave.student.class.section ? `-${leave.student.class.section}` : ""}`
               : "—";
-            const avatarUrl = leave.student?.user?.photoUrl || `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&size=56&background=4ade80&color=fff`;
+            const avatarUrl = leave.student?.user?.photoUrl || initialsAvatar(name);
 
             return (
               <div

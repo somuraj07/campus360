@@ -1,5 +1,6 @@
 import { Download, Printer } from "lucide-react";
 import type { ReportCardData } from "./reportCardTypes";
+import { initialsAvatar } from "@/app/_components/constants/images";
 
 export function ReportCardStudentHeader({
   reportData,
@@ -54,7 +55,7 @@ export function ReportCardStudentHeader({
       <div className="relative z-10 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div className="flex items-center gap-4">
           <img
-            src={`https://ui-avatars.com/api/?name=${encodeURIComponent(reportData.student.name)}&size=56&background=4ade80&color=fff`}
+            src={initialsAvatar(reportData.student.name)}
             alt={reportData.student.name}
             className="w-14 h-14 rounded-full flex-shrink-0"
           />

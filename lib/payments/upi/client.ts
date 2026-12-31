@@ -2,6 +2,7 @@ import crypto from "crypto";
 import { createUpiPay, MemoryStore, type Store, type UpiPay } from "codemode-upi-pay";
 import prisma from "@/lib/db";
 import { logger } from "@/lib/logger";
+import { readMoreAlertWordings } from "@/lib/payments/upi/alertWording";
 import { decryptSecret, UPI_ID_RE } from "@/lib/payments/upi/credentials";
 import { MerchantPostgresStore, upiDatabaseUrl } from "@/lib/payments/upi/merchantStore";
 
@@ -18,6 +19,8 @@ import { MerchantPostgresStore, upiDatabaseUrl } from "@/lib/payments/upi/mercha
  */
 
 export type UpiAccount = { vpa: string; payeeName: string; gmailUser: string; appPassword: string };
+
+readMoreAlertWordings();
 
 declare global {
   var __upiClients: Map<string, UpiPay> | undefined;
