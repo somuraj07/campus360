@@ -90,8 +90,14 @@ describe("GET /api/fees/student/[id]/discount-approvals", () => {
       expect.anything(),
       "stu1",
       "SCHOOLADMIN",
-      "s1",
       "s1"
     );
+  });
+
+  it("refuses staff with no school instead of reading across schools", async () => {
+    mockGetServerSession.mockResolvedValue({ user: { id: "u1", role: "TEACHER", schoolId: null } });
+    mockQueryRaw.mockClear();
+    expect((await GET(request(), ctx)).status).toBe(400);
+    expect(mockQueryRaw).not.toHaveBeenCalled();
   });
 });

@@ -66,7 +66,10 @@ export async function GET(req: Request) {
   }
 }
 
-// Optional: system/admin code can call this to create notifications
+/**
+ * POST /api/notifications — create a notification for yourself, or (School Admin) for someone in your own
+ * school. Without this check any signed-in user could put a message in anyone's bell, in any school.
+ */
 export async function POST(req: Request) {
   try {
     const session = await getServerSession(authOptions);
@@ -93,6 +96,22 @@ export async function POST(req: Request) {
         { message: "userId, title, message and type are required" },
         { status: 400 }
       );
+    }
+
+    if (!(Object.values(NotificationType) as string[]).includes(type)) {
+      return NextResponse.json({ message: "Unknown notification type" }, { status: 400 });
+    }
+
+    if (userId !== session.user.id) {
+      const schoolId = session.user.schoolId;
+      if (session.user.role !== "SCHOOLADMIN" || !schoolId) {
+        return NextResponse.json({ message: "Forbidden" }, { status: 403 });
+      }
+      const recipient = await prisma.user.findFirst({
+        where: { id: userId, OR: [{ schoolId }, { student: { schoolId } }] },
+        select: { id: true },
+      });
+      if (!recipient) return NextResponse.json({ message: "User not found" }, { status: 404 });
     }
 
     const notification = await prisma.notification.create({

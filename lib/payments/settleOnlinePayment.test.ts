@@ -9,8 +9,9 @@ const tx = {
   payment: { updateMany: jest.fn() },
   paymentAuditLog: { create: jest.fn() },
   parentSubscription: { findFirst: jest.fn(), create: jest.fn() },
-  eventRegistration: { update: jest.fn() },
-  studentFee: { findUnique: jest.fn(), update: jest.fn() },
+  eventRegistration: { update: jest.fn(), updateMany: jest.fn() },
+  studentFee: { update: jest.fn() },
+  $queryRaw: jest.fn(),
 };
 
 jest.mock("@/lib/db", () => ({
@@ -61,7 +62,7 @@ describe("settleOnlinePayment", () => {
     jest.clearAllMocks();
     mockFindUnique.mockResolvedValue(row());
     tx.payment.updateMany.mockResolvedValue({ count: 1 });
-    tx.studentFee.findUnique.mockResolvedValue({ amountPaid: 1000, finalFee: 3000 });
+    tx.$queryRaw.mockResolvedValue([{ amountPaid: 1000, finalFee: 3000 }]);
   });
 
   it("does nothing while the UPI payment is still pending", async () => {
@@ -113,6 +114,22 @@ describe("settleOnlinePayment", () => {
       data: { paymentStatus: "PAID", paymentId: "pay1" },
     });
     expect(tx.studentFee.update).not.toHaveBeenCalled();
+  });
+
+  it("reads the fee totals from a locked row, so a second payment landing now can't be lost", async () => {
+    await settleOnlinePayment(upi(), actor);
+    const sql = (tx.$queryRaw.mock.calls[0][0] as string[]).join("?");
+    expect(sql).toMatch(/"StudentFee"[\s\S]*FOR UPDATE/);
+  });
+
+  it("never un-pays a workshop another checkout already paid for", async () => {
+    mockFindUnique.mockResolvedValue(row({ eventRegistrationId: "reg1" }));
+    expect(await settleOnlinePayment(upi({ status: "underpaid", paidAmount: 300 }), actor)).toBe("UNDERPAID");
+    expect(tx.eventRegistration.updateMany).toHaveBeenCalledWith({
+      where: { id: "reg1", paymentStatus: { not: "PAID" } },
+      data: { paymentStatus: "FAILED" },
+    });
+    expect(tx.eventRegistration.update).not.toHaveBeenCalled();
   });
 
   it("starts a parent subscription after the latest existing period", async () => {

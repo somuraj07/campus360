@@ -36,6 +36,9 @@ export async function GET(req: Request) {
     const rangeATo = searchParams.get("rangeATo");
     const rangeBFrom = searchParams.get("rangeBFrom");
     const rangeBTo = searchParams.get("rangeBTo");
+    if ([rangeAFrom, rangeATo, rangeBFrom, rangeBTo].some((d) => !d || Number.isNaN(Date.parse(d)))) {
+      return NextResponse.json({ message: "Choose a valid start and end date for both periods" }, { status: 400 });
+    }
     const cacheKey = [
       "analysis:fees-comparison",
       ctx.schoolId,

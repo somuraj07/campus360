@@ -1,11 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { signOut, useSession } from "next-auth/react";
+import { useSession } from "next-auth/react";
 import { Check, Clock, LogOut, RefreshCw, ShieldCheck, Smartphone, X } from "lucide-react";
 import BrandLogo from "@/app/_components/components/common/TimellyLogo";
 import { Alert, Badge, DataTable, LoadingBlock, Panel, Segmented, Td, TextInput, Th, btnClass } from "@/app/_components/components/common/ui";
 import { ROUTES } from "@/app/_components/constants/routes";
+import { signOutOfDevice } from "@/lib/auth/clientSignOut";
 
 type Cycle = "MONTHLY" | "ANNUAL";
 type PlanRow = {
@@ -90,7 +91,7 @@ function CheckoutDialog({
   const [utrBusy, setUtrBusy] = useState(false);
   const [utrMessage, setUtrMessage] = useState<string | null>(null);
   // The server's clock decides expiry; this is the offset to it, for the countdown only.
-  const skew = useRef(Date.parse(initial.serverTime) - Date.now());
+  const [skew] = useState(() => Date.parse(initial.serverTime) - Date.now());
   const paidRef = useRef(false);
 
   const apply = useCallback(
@@ -112,7 +113,7 @@ function CheckoutDialog({
 
   // Ask the server every few seconds whether the bank's credit alert has arrived.
   useEffect(() => {
-    if (payment.status !== "pending") return;
+    if (payment.status !== "pending" && payment.status !== "expired") return;
     let stopped = false;
     const poll = async () => {
       try {
@@ -123,7 +124,8 @@ function CheckoutDialog({
         // offline for a moment: the next poll retries
       }
     };
-    const timer = setInterval(poll, 5000);
+    // An expired QR can still be settled by a late bank alert, so keep checking, just less often.
+    const timer = setInterval(poll, payment.status === "pending" ? 5000 : 20000);
     return () => {
       stopped = true;
       clearInterval(timer);
@@ -156,7 +158,7 @@ function CheckoutDialog({
     }
   };
 
-  const secondsLeft = Math.max(0, Math.floor((Date.parse(payment.expiresAt) - (now + skew.current)) / 1000));
+  const secondsLeft = Math.max(0, Math.floor((Date.parse(payment.expiresAt) - (now + skew)) / 1000));
   const expired = payment.status === "expired" || (payment.status === "pending" && secondsLeft === 0);
 
   return (
@@ -337,7 +339,7 @@ export default function SubscriptionPage() {
       <header className="border-b border-line bg-surface">
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-3">
           <BrandLogo isbrandLogoWhite={false} />
-          <button type="button" onClick={() => signOut({ callbackUrl: ROUTES.LOGIN })} className={btnClass("ghost", "sm")}>
+          <button type="button" onClick={() => signOutOfDevice({ callbackUrl: ROUTES.LOGIN })} className={btnClass("ghost", "sm")}>
             <LogOut size={14} /> Sign out
           </button>
         </div>

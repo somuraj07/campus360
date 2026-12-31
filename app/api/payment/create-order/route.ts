@@ -88,6 +88,27 @@ export async function POST(req: Request) {
       );
     }
 
+    // Workshop payments: the registration must be this student's, unpaid, and the amount must be the
+    // workshop's price. Settling marks the registration PAID, so none of this can come from the request.
+    if (eventRegistrationId) {
+      const registration = await prisma.eventRegistration.findFirst({
+        where: { id: eventRegistrationId, studentId: studentAllocId },
+        select: { paymentStatus: true, event: { select: { amount: true } } },
+      });
+      if (!registration) {
+        return NextResponse.json({ error: "Workshop registration not found" }, { status: 404 });
+      }
+      if (registration.paymentStatus === "PAID") {
+        return NextResponse.json({ error: "This workshop is already paid for" }, { status: 400 });
+      }
+      if (Math.abs(registration.event.amount - amountNumber) > 0.01) {
+        return NextResponse.json(
+          { error: `The workshop fee is ₹${registration.event.amount.toFixed(2)}. Please refresh the page and try again.` },
+          { status: 400 }
+        );
+      }
+    }
+
     // For fee payments (no workshop): enforce amount does not exceed remaining fee
     if (!eventRegistrationId) {
       const fee = await prisma.studentFee.findUnique({

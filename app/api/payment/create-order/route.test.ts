@@ -25,6 +25,7 @@ const mockExtraFeeFindMany = jest.fn();
 const mockPaymentFeeAllocationFindMany = jest.fn();
 const mockSchoolSettingsFindUnique = jest.fn();
 const mockTransaction = jest.fn();
+const mockRegistrationFindFirst = jest.fn();
 const mockGetSchoolUpi = jest.fn();
 const mockCreateUpiPayment = jest.fn();
 
@@ -69,6 +70,7 @@ jest.mock("@/lib/db", () => ({
     extraFee: { findMany: (...args: unknown[]) => mockExtraFeeFindMany(...args) },
     paymentFeeAllocation: { findMany: (...args: unknown[]) => mockPaymentFeeAllocationFindMany(...args) },
     schoolSettings: { findUnique: (...args: unknown[]) => mockSchoolSettingsFindUnique(...args) },
+    eventRegistration: { findFirst: (...args: unknown[]) => mockRegistrationFindFirst(...args) },
     $transaction: (...args: unknown[]) => mockTransaction(...args),
   },
 }));
@@ -104,6 +106,7 @@ describe("POST /api/payment/create-order", () => {
     mockPaymentFeeAllocationFindMany.mockReset().mockResolvedValue([]);
     mockSchoolSettingsFindUnique.mockReset();
     mockTransaction.mockReset();
+    mockRegistrationFindFirst.mockReset().mockResolvedValue({ paymentStatus: "PENDING", event: { amount: 100 } });
     mockCreateUpiPayment.mockReset().mockResolvedValue(upiPayment);
     mockGetSchoolUpi.mockReset().mockResolvedValue({ ok: true, upi: { createPayment: mockCreateUpiPayment } });
   });
@@ -193,8 +196,29 @@ describe("POST /api/payment/create-order", () => {
     expect(res.status).toBe(400);
   });
 
+  it("refuses a workshop amount that isn't the workshop's price", async () => {
+    mockGetServerSession.mockResolvedValue(studentSession);
+    mockRegistrationFindFirst.mockResolvedValue({ paymentStatus: "PENDING", event: { amount: 500 } });
+    const res = await POST(request({ amount: 1, event_registration_id: "reg1" }));
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toMatch(/500\.00/);
+    expect(mockCreateUpiPayment).not.toHaveBeenCalled();
+  });
+
+  it("refuses another student's registration, and one that is already paid", async () => {
+    mockGetServerSession.mockResolvedValue(studentSession);
+    mockRegistrationFindFirst.mockResolvedValue(null);
+    expect((await POST(request({ amount: 100, event_registration_id: "reg9" }))).status).toBe(404);
+    expect(mockRegistrationFindFirst.mock.calls[0][0].where).toEqual({ id: "reg9", studentId: "stu1" });
+
+    mockRegistrationFindFirst.mockResolvedValue({ paymentStatus: "PAID", event: { amount: 100 } });
+    expect((await POST(request({ amount: 100, event_registration_id: "reg1" }))).status).toBe(400);
+    expect(mockCreateUpiPayment).not.toHaveBeenCalled();
+  });
+
   it("creates a pending payment for an event/workshop order, skipping fee allocation logic", async () => {
     mockGetServerSession.mockResolvedValue(studentSession);
+    mockRegistrationFindFirst.mockResolvedValue({ paymentStatus: "FAILED", event: { amount: 250 } });
     const paymentCreate = jest.fn().mockResolvedValue({ id: "pay1" });
     mockTransaction.mockImplementation(async (cb: (tx: unknown) => unknown) => {
       const tx = {

@@ -76,7 +76,8 @@ export async function enableDeviceNotifications(): Promise<DeviceNotificationSta
 
 /** Stop push on this device (permission itself can only be revoked in the browser's site settings). */
 export async function disableDevicePush(): Promise<void> {
-  const reg = await registration();
+  if (!pushSupported()) return;
+  const reg = await navigator.serviceWorker.getRegistration("/").catch(() => undefined);
   const sub = await reg?.pushManager.getSubscription().catch(() => null);
   if (!sub) return;
   await fetch("/api/notifications/push", {

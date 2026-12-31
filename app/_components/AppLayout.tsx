@@ -8,7 +8,7 @@ import MobileMoreOptions from "./components/mobilescreens/MobileMoreOptions";
 import BottomNavBar from "./components/mobilescreens/BottomNavbar";
 import { ToastProvider } from "./context/ToastContext";
 import DeleteConfirmation from "./components/common/DeleteConfirmation";
-import { signOut } from "next-auth/react";
+import { signOutOfDevice } from "@/lib/auth/clientSignOut";
 import { SchoolBrandProvider } from "./context/SchoolBrandContext";
 import { NotificationCenter } from "./context/NotificationCenter";
 import PlanAccessBar from "./components/common/PlanAccessBar";
@@ -111,7 +111,7 @@ export default function AppLayout({
           cancelLabel={chromeLabels?.cancel ?? "Cancel"}
           onCancel={() => setShowLogoutConfirm(false)}
           onConfirm={async () => {
-            await signOut({ callbackUrl: "/" });
+            await signOutOfDevice({ callbackUrl: "/" });
             setShowLogoutConfirm(false);
           }}
         />

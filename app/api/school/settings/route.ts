@@ -37,6 +37,8 @@ function publicSettings<T extends Record<string, unknown>>(settings: T) {
   return { ...rest, upiGmailAppPasswordSet: Boolean(upiGmailAppPasswordEnc) };
 }
 
+const isLeadershipRole = (role: unknown) => (["SCHOOLADMIN", "CHAIRMAN", "SUPERADMIN"] as unknown[]).includes(role);
+
 async function getSchoolId(session: { user: { id: string; schoolId?: string | null } }) {
   let schoolId = session.user.schoolId;
   if (!schoolId) {
@@ -53,6 +55,8 @@ export async function GET() {
   try {
     const session = await getServerSession(authOptions);
     if (!session) return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
+    // Staff only: these are internal settings, including the inbox that confirms the school's payments.
+    if (session.user.role === "STUDENT") return NextResponse.json({ message: "Forbidden" }, { status: 403 });
 
     const schoolId = await getSchoolId(session);
     if (!schoolId) return NextResponse.json({ message: "School not found" }, { status: 400 });
@@ -67,7 +71,9 @@ export async function GET() {
         data: { schoolId, admissionPrefix: "ADM", rollNoPrefix: "", admissionCounter: 0 },
       });
     });
-    return NextResponse.json({ settings: publicSettings(settings) }, { status: 200 });
+    const visible: Record<string, unknown> = publicSettings(settings);
+    if (!isLeadershipRole(session.user.role)) delete visible.upiGmailUser;
+    return NextResponse.json({ settings: visible }, { status: 200 });
   } catch (e: unknown) {
     logger.error("School settings GET:", e);
     return NextResponse.json(
@@ -81,6 +87,10 @@ export async function PUT(req: Request) {
   try {
     const session = await getServerSession(authOptions);
     if (!session) return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
+    // Number prefixes, the login email domain, billing months and the bank account money lands in.
+    if (!isLeadershipRole(session.user.role)) {
+      return NextResponse.json({ message: "Only the school admin or chairman can change school settings" }, { status: 403 });
+    }
 
     const schoolId = await getSchoolId(session);
     if (!schoolId) return NextResponse.json({ message: "School not found" }, { status: 400 });
@@ -101,22 +111,6 @@ export async function PUT(req: Request) {
       upiGmailAppPassword,
       residencyYearMonths,
     } = parsedBody.data;
-
-    const isLeadership = (["SCHOOLADMIN", "CHAIRMAN", "SUPERADMIN"] as string[]).includes(String(session.user.role));
-
-    // Changes how every hostel / day-scholar conversion is billed, so only school leadership may set it.
-    if (
-      residencyYearMonths !== undefined &&
-      !isLeadership
-    ) {
-      return NextResponse.json({ message: "Only the school admin or chairman can change this" }, { status: 403 });
-    }
-
-    // The UPI account decides whose bank every online fee payment lands in.
-    const touchesUpi = [upiId, upiPayeeName, upiGmailUser, upiGmailAppPassword].some((v) => v !== undefined);
-    if (touchesUpi && !isLeadership) {
-      return NextResponse.json({ message: "Only the school admin or chairman can change payment settings" }, { status: 403 });
-    }
 
     const data: {
       admissionPrefix?: string;

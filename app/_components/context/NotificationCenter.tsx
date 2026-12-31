@@ -99,6 +99,8 @@ export function NotificationCenter() {
     let cancelled = false;
     const schedule = () => {
       if (cancelled) return;
+      // Returning to the tab while a check is still running would otherwise start a second loop.
+      if (timerRef.current) clearTimeout(timerRef.current);
       timerRef.current = setTimeout(
         async () => {
           await check();

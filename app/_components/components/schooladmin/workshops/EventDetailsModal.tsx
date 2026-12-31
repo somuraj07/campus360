@@ -81,7 +81,7 @@ export default function EventDetailsModal({
   const isRegistered = event?.isRegistered ?? enrolled;
   const registration = event?.registration ?? null;
   const eventAmount = event?.amount ?? 0;
-  const needsPayment = isRegistered && eventAmount > 0 && registration?.paymentStatus === "PENDING";
+  const needsPayment = isRegistered && eventAmount > 0 && registration?.paymentStatus !== "PAID";
   const enrolledCount = event?._count?.registrations ?? 0;
   const maxSeats = event?.maxSeats ?? null;
   const isFull = maxSeats != null && maxSeats > 0 && enrolledCount >= maxSeats;

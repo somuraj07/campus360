@@ -83,6 +83,19 @@ describe("GET /api/school/settings", () => {
     expect(mockSettingsCreate).toHaveBeenCalled();
   });
 
+  it("refuses students and parents, and hides the payment inbox from teachers", async () => {
+    mockGetServerSession.mockResolvedValue({ user: { id: "u1", schoolId: "s1", role: "STUDENT" } });
+    expect((await GET()).status).toBe(403);
+
+    mockSettingsFindUnique.mockResolvedValue({ schoolId: "s1", emailDomain: "gv.edu", upiGmailUser: "accounts@school.com" });
+    mockGetServerSession.mockResolvedValue({ user: { id: "u1", schoolId: "s1", role: "TEACHER" } });
+    const asTeacher = (await (await GET()).json()).settings;
+    expect(asTeacher.emailDomain).toBe("gv.edu");
+    expect(asTeacher).not.toHaveProperty("upiGmailUser");
+    mockGetServerSession.mockResolvedValue({ user: { id: "u1", schoolId: "s1", role: "SCHOOLADMIN" } });
+    expect((await (await GET()).json()).settings.upiGmailUser).toBe("accounts@school.com");
+  });
+
   it("returns existing settings", async () => {
     mockGetServerSession.mockResolvedValue({ user: { id: "u1", schoolId: "s1" } });
     mockSettingsFindUnique.mockResolvedValue({ schoolId: "s1", admissionPrefix: "GW" });
@@ -110,6 +123,12 @@ describe("PUT /api/school/settings", () => {
     mockGetServerSession.mockResolvedValue(null);
     const res = await PUT(makePutRequest({}));
     expect(res.status).toBe(401);
+  });
+
+  it.each(["STUDENT", "TEACHER"])("refuses every setting for a %s", async (role) => {
+    mockGetServerSession.mockResolvedValue({ user: { id: "u1", schoolId: "s1", role } });
+    expect((await PUT(makePutRequest({ admissionPrefix: "X", emailDomain: "evil.example" }))).status).toBe(403);
+    expect(mockSettingsUpsert).not.toHaveBeenCalled();
   });
 
   it("upserts the settings and clears UPI fields when given empty strings", async () => {
@@ -196,7 +215,7 @@ describe("PUT /api/school/settings", () => {
   });
 
   it("returns 500 when the database throws", async () => {
-    mockGetServerSession.mockResolvedValue({ user: { id: "u1", schoolId: "s1" } });
+    mockGetServerSession.mockResolvedValue({ user: { id: "u1", schoolId: "s1", role: "SCHOOLADMIN" } });
     mockSettingsUpsert.mockRejectedValue(new Error("DB exploded"));
     const res = await PUT(makePutRequest({ admissionPrefix: "GW" }));
     expect(res.status).toBe(500);

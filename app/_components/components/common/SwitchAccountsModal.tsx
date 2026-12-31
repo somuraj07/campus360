@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { X, User, ChevronRight } from "lucide-react";
-import { signOut } from "next-auth/react";
+import { signOutOfDevice } from "@/lib/auth/clientSignOut";
 import { useRouter } from "next/navigation";
 import { getRecentLogins, type RecentLogin } from "../../utils/recentLogins";
 
@@ -27,7 +27,7 @@ export default function SwitchAccountsModal({ open, onClose, currentEmail }: Pro
 
   const handleSwitch = (account: RecentLogin) => {
     onClose();
-    signOut({ redirect: false }).then(() => {
+    signOutOfDevice({ redirect: false }).then(() => {
       router.push(`${LOGIN_URL}?email=${encodeURIComponent(account.email)}`);
     });
   };

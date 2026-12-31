@@ -6,6 +6,7 @@ import { tenantDb as prisma, runInTenantScope } from "@/lib/db/tenantContext";
 import { createNotification } from "@/lib/notificationService";
 import { logger } from "@/lib/logger";
 import { invalidateFeeListServerCaches } from "@/lib/fees/feeListServerCache";
+import { lockStudentFee } from "@/lib/fees/lockStudentFee";
 import { FEE_MUTATION_TX } from "@/lib/fees/prismaFeeMutationTx";
 import { auditActorFromSession, paymentAuditSnapshot, recordPaymentAudit } from "@/lib/fees/paymentAudit";
 import { toClientErrorMessage } from "@/lib/errors/errorInfo";
@@ -100,8 +101,12 @@ export async function POST(req: Request) {
       );
     }
 
-    const fee = payment.student.fee;
-    if (!fee) {
+    // Paid to the platform, not the school, and never part of the student's fee total.
+    if (payment.purpose === "PARENT_SUBSCRIPTION") {
+      return NextResponse.json({ message: "Parent subscription payments cannot be refunded from fees" }, { status: 400 });
+    }
+
+    if (!payment.student.fee) {
       return NextResponse.json({ message: "Fee record not found for this student" }, { status: 404 });
     }
 
@@ -115,7 +120,8 @@ export async function POST(req: Request) {
     // check, and the student could be recorded as refunded more than they paid. The
     // lock serializes the second request behind the first instead.
     await runInTenantScope(payment.student.schoolId, () => prisma.$transaction(async (tx) => {
-      await tx.$queryRawUnsafe('SELECT pg_advisory_xact_lock(hashtext($1))', paymentId);
+      // $executeRaw, not $queryRaw: the function returns void, which Prisma cannot read back as a row.
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${paymentId}))`;
 
       const refundSumRows = (await tx.$queryRawUnsafe(
         'SELECT COALESCE(SUM(amount)::float, 0) as total FROM "Refund" WHERE "paymentId" = $1 AND status = $2',
@@ -133,6 +139,8 @@ export async function POST(req: Request) {
 
       // No gateway call for any payment type. UPI has no refund API: for a payment made online
       // the school sends the money back from its own bank / UPI app, and this records it.
+      const fee = await lockStudentFee(tx, payment.studentId);
+      if (!fee) throw new RefundRequestError("Fee record not found for this student", 404);
       const newAmountPaid = Math.max(fee.amountPaid - amount, 0);
       const newRemaining = Math.max(fee.finalFee - newAmountPaid, 0);
 

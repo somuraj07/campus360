@@ -59,7 +59,7 @@ export default function UpiCheckoutDialog({ payment: initial, title, check, clai
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   // The server's clock decides expiry; this is the offset to it, for the countdown only.
-  const skew = useRef(Date.parse(initial.serverTime) - Date.now());
+  const [skew] = useState(() => Date.parse(initial.serverTime) - Date.now());
   const paidRef = useRef(false);
 
   const apply = useCallback(
@@ -81,7 +81,9 @@ export default function UpiCheckoutDialog({ payment: initial, title, check, clai
 
   // Keep the latest `check` without restarting the poll on every parent render.
   const checkRef = useRef(check);
-  checkRef.current = check;
+  useEffect(() => {
+    checkRef.current = check;
+  }, [check]);
   useEffect(() => {
     if (payment.status !== "pending" && payment.status !== "expired") return;
     let stopped = false;
@@ -117,7 +119,7 @@ export default function UpiCheckoutDialog({ payment: initial, title, check, clai
     }
   };
 
-  const secondsLeft = Math.max(0, Math.floor((Date.parse(payment.expiresAt) - (now + skew.current)) / 1000));
+  const secondsLeft = Math.max(0, Math.floor((Date.parse(payment.expiresAt) - (now + skew)) / 1000));
   const expired = payment.status === "expired" || (payment.status === "pending" && secondsLeft === 0);
   const paise = Math.round((payment.payAmount - payment.amount) * 100);
 

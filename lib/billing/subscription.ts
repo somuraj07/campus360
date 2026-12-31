@@ -2,9 +2,10 @@ import type { Payment as UpiPayment } from "codemode-upi-pay";
 import prisma from "@/lib/db";
 import { logger } from "@/lib/logger";
 import { activeStudentWhere } from "@/lib/students/studentStatus";
-import { accessEndsAtMs, accessState } from "@/lib/billing/access";
+import { accessEndsAtMs, accessState, type SchoolPlanFields } from "@/lib/billing/access";
 import { isBillingCycle, isPlanKey, periodEnd } from "@/lib/billing/plans";
 import { getUpiPay } from "@/lib/billing/upiPay";
+import { withFreshReads } from "@/lib/cache/freshReads";
 
 /**
  * Platform billing for a school. Owner connection on purpose: these tables have RLS with no
@@ -14,7 +15,7 @@ import { getUpiPay } from "@/lib/billing/upiPay";
  */
 
 export async function getSchoolBilling(schoolId: string) {
-  const [school, studentCount] = await Promise.all([
+  const [school, studentCount] = await withFreshReads(() => Promise.all([
     prisma.school.findUnique({
       where: { id: schoolId },
       select: {
@@ -28,7 +29,7 @@ export async function getSchoolBilling(schoolId: string) {
       },
     }),
     prisma.student.count({ where: { schoolId, ...activeStudentWhere } }),
-  ]);
+  ]));
   if (!school) return null;
   return { school, studentCount, state: accessState(school), endsAt: accessEndsAtMs(school) };
 }
@@ -61,10 +62,11 @@ export async function settleSubscriptionPayment(upi: UpiPayment): Promise<Settle
   const cycle = row.cycle;
 
   const applied = await prisma.$transaction(async (tx) => {
-    const school = await tx.school.findUnique({
-      where: { id: row.schoolId },
-      select: { planStatus: true, trialEndsAt: true, subscriptionEndsAt: true },
-    });
+    // Read and lock in one raw query (never served from the query cache): two payments confirmed together
+    // must add two periods, so the second has to start from the end date the first one wrote.
+    const [school] = await tx.$queryRaw<SchoolPlanFields[]>`
+      SELECT "planStatus", "trialEndsAt", "subscriptionEndsAt" FROM "School" WHERE id = ${row.schoolId} FOR UPDATE
+    `;
     if (!school) return false;
 
     // Renewing early adds on to the time already paid for (or left on the trial).

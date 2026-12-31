@@ -13,6 +13,7 @@ const mockGetServerSession = jest.fn();
 const mockNotificationFindMany = jest.fn();
 const mockNotificationCount = jest.fn();
 const mockNotificationCreate = jest.fn();
+const mockUserFindFirst = jest.fn();
 const mockApiMemGetSwr = jest.fn();
 const mockApiMemSet = jest.fn();
 
@@ -30,6 +31,7 @@ jest.mock("@/lib/db", () => ({
       count: (...args: unknown[]) => mockNotificationCount(...args),
       create: (...args: unknown[]) => mockNotificationCreate(...args),
     },
+    user: { findFirst: (...args: unknown[]) => mockUserFindFirst(...args) },
   },
 }));
 
@@ -98,6 +100,7 @@ describe("POST /api/notifications", () => {
   beforeEach(() => {
     mockGetServerSession.mockReset();
     mockNotificationCreate.mockReset();
+    mockUserFindFirst.mockReset();
   });
 
   it("returns 401 when unauthenticated", async () => {
@@ -112,20 +115,42 @@ describe("POST /api/notifications", () => {
     expect(res.status).toBe(400);
   });
 
+  it("returns 400 for an unknown type", async () => {
+    mockGetServerSession.mockResolvedValue({ user: { id: "u1" } });
+    expect((await POST(makePostRequest({ title: "Hi", message: "Msg", type: "GENERAL" }))).status).toBe(400);
+  });
+
+  it("only lets a school admin notify someone else, and only in their own school", async () => {
+    const body = { userId: "u2", title: "Hi", message: "Msg", type: "NEWS" };
+    for (const role of ["STUDENT", "TEACHER"]) {
+      mockGetServerSession.mockResolvedValue({ user: { id: "u1", role, schoolId: "s1" } });
+      expect((await POST(makePostRequest(body))).status).toBe(403);
+    }
+    mockGetServerSession.mockResolvedValue({ user: { id: "u1", role: "SCHOOLADMIN", schoolId: "s1" } });
+    mockUserFindFirst.mockResolvedValue(null);
+    expect((await POST(makePostRequest(body))).status).toBe(404);
+    expect(mockNotificationCreate).not.toHaveBeenCalled();
+
+    mockUserFindFirst.mockResolvedValue({ id: "u2" });
+    mockNotificationCreate.mockResolvedValue({ id: "n1" });
+    expect((await POST(makePostRequest(body))).status).toBe(201);
+    expect(mockUserFindFirst.mock.calls[0][0].where).toMatchObject({ id: "u2", OR: [{ schoolId: "s1" }, { student: { schoolId: "s1" } }] });
+  });
+
   it("creates the notification and defaults userId to the session user", async () => {
     mockGetServerSession.mockResolvedValue({ user: { id: "u1" } });
     mockNotificationCreate.mockResolvedValue({ id: "n1" });
-    const res = await POST(makePostRequest({ title: "Hi", message: "Msg", type: "GENERAL" }));
+    const res = await POST(makePostRequest({ title: "Hi", message: "Msg", type: "NEWS" }));
     expect(res.status).toBe(201);
     expect(mockNotificationCreate).toHaveBeenCalledWith(
-      expect.objectContaining({ data: expect.objectContaining({ userId: "u1", title: "Hi", message: "Msg", type: "GENERAL" }) })
+      expect.objectContaining({ data: expect.objectContaining({ userId: "u1", title: "Hi", message: "Msg", type: "NEWS" }) })
     );
   });
 
   it("returns 500 when the database throws", async () => {
     mockGetServerSession.mockResolvedValue({ user: { id: "u1" } });
     mockNotificationCreate.mockRejectedValue(new Error("DB exploded"));
-    const res = await POST(makePostRequest({ title: "Hi", message: "Msg", type: "GENERAL" }));
+    const res = await POST(makePostRequest({ title: "Hi", message: "Msg", type: "NEWS" }));
     expect(res.status).toBe(500);
   });
 });

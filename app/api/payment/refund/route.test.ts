@@ -17,6 +17,8 @@ const mockExecuteRawUnsafe = jest.fn();
 const mockAllocationFindMany = jest.fn();
 const mockAllocationCreateMany = jest.fn();
 const mockStudentFeeUpdate = jest.fn();
+const mockLockedFee = jest.fn();
+const mockAdvisoryLock = jest.fn();
 const mockAuditCreate = jest.fn();
 const mockSchoolSettingsFindUnique = jest.fn();
 const mockCreateNotification = jest.fn();
@@ -42,6 +44,8 @@ jest.mock("@/lib/db", () => {
     },
     studentFee: { update: (...args: unknown[]) => mockStudentFeeUpdate(...args) },
     paymentAuditLog: { create: (...args: unknown[]) => mockAuditCreate(...args) },
+    $queryRaw: (...args: unknown[]) => mockLockedFee(...args),
+    $executeRaw: (...args: unknown[]) => mockAdvisoryLock(...args),
     $queryRawUnsafe: (...args: unknown[]) => mockQueryRawUnsafe(...args),
     $executeRawUnsafe: (...args: unknown[]) => mockExecuteRawUnsafe(...args),
     // Callback-form transaction (route wraps the refund flow in one tx + advisory lock):
@@ -87,6 +91,8 @@ describe("POST /api/payment/refund", () => {
     mockAllocationFindMany.mockReset().mockResolvedValue([]);
     mockAllocationCreateMany.mockReset().mockResolvedValue({ count: 0 });
     mockStudentFeeUpdate.mockReset().mockResolvedValue({});
+    mockAdvisoryLock.mockReset().mockResolvedValue(1);
+    mockLockedFee.mockReset().mockResolvedValue([{ amountPaid: 500, finalFee: 1000 }]);
     mockAuditCreate.mockReset().mockResolvedValue({});
     mockSchoolSettingsFindUnique.mockReset().mockResolvedValue(null);
     mockCreateNotification.mockReset().mockResolvedValue(undefined);
@@ -161,6 +167,35 @@ describe("POST /api/payment/refund", () => {
     expect(res.status).toBe(400);
     const json = await res.json();
     expect(json.message).toMatch(/exceeds max refundable/i);
+  });
+
+  it("returns 400 for a parent subscription, which was never part of the fee total", async () => {
+    mockGetServerSession.mockResolvedValue(adminSession);
+    mockPaymentFindFirst.mockResolvedValue({ ...offlinePayment, purpose: "PARENT_SUBSCRIPTION" });
+    const res = await POST(request(validBody));
+    expect(res.status).toBe(400);
+    expect(mockStudentFeeUpdate).not.toHaveBeenCalled();
+  });
+
+  it("takes the per-payment lock with $executeRaw (Prisma can't read a void result with $queryRaw)", async () => {
+    mockGetServerSession.mockResolvedValue(adminSession);
+    mockPaymentFindFirst.mockResolvedValue(offlinePayment);
+    expect((await POST(request(validBody))).status).toBe(201);
+    expect((mockAdvisoryLock.mock.calls[0][0] as string[]).join("?")).toContain("pg_advisory_xact_lock");
+    expect(mockQueryRawUnsafe.mock.calls.some(([sql]) => String(sql).includes("pg_advisory"))).toBe(false);
+  });
+
+  it("starts from the locked fee row, not the copy read before the lock", async () => {
+    mockGetServerSession.mockResolvedValue(adminSession);
+    mockPaymentFindFirst.mockResolvedValue(offlinePayment);
+    // Another payment of 300 landed after the payment was loaded.
+    mockLockedFee.mockResolvedValue([{ amountPaid: 800, finalFee: 1000 }]);
+    const res = await POST(request(validBody));
+    expect(res.status).toBe(201);
+    expect(mockStudentFeeUpdate).toHaveBeenCalledWith({
+      where: { studentId: "stu1" },
+      data: { amountPaid: 600, remainingFee: 400 },
+    });
   });
 
   it("returns 404 when the student has no fee record", async () => {

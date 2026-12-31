@@ -3,6 +3,7 @@ import prisma from "@/lib/db";
 import { runInTenantScope, tenantDb } from "@/lib/db/tenantContext";
 import { invalidateFeeListServerCaches } from "@/lib/fees/feeListServerCache";
 import { recordPaymentAudit, type PaymentAuditActor } from "@/lib/fees/paymentAudit";
+import { lockStudentFee } from "@/lib/fees/lockStudentFee";
 import { ensureReceiptNo } from "@/lib/fees/receiptNumber";
 import { createNotification } from "@/lib/notificationService";
 import { logger } from "@/lib/logger";
@@ -63,7 +64,11 @@ export async function settleOnlinePayment(upi: UpiPayment, actor: PaymentAuditAc
           after: { status: "FAILED", utr: upi.utr, paidAmount: upi.paidAmount },
         });
         if (p.eventRegistrationId) {
-          await tx.eventRegistration.update({ where: { id: p.eventRegistrationId }, data: { paymentStatus: "FAILED" } });
+          // Another checkout for the same registration may already have paid for it.
+          await tx.eventRegistration.updateMany({
+            where: { id: p.eventRegistrationId, paymentStatus: { not: "PAID" } },
+            data: { paymentStatus: "FAILED" },
+          });
         }
         return true;
       })
@@ -122,10 +127,7 @@ export async function settleOnlinePayment(upi: UpiPayment, actor: PaymentAuditAc
           data: { paymentStatus: "PAID", paymentId: p.id },
         });
       } else {
-        const fee = await tx.studentFee.findUnique({
-          where: { studentId: p.studentId },
-          select: { amountPaid: true, finalFee: true },
-        });
+        const fee = await lockStudentFee(tx, p.studentId);
         if (fee) {
           const newPaid = fee.amountPaid + p.amount;
           await tx.studentFee.update({

@@ -18,8 +18,13 @@ declare global {
   var __upiPool: Pool | undefined;
 }
 
+/**
+ * DATABASE_URL (transaction pooler, 6543) before DIRECT_URL (session pooler, 5432): checkouts poll every
+ * few seconds, and the session pooler allows only ~15 clients in total (docs/DEPLOY.md section 9). Every
+ * store call is a single statement, so transaction pooling is safe.
+ */
 export function upiDatabaseUrl(): string | null {
-  return process.env.UPI_DATABASE_URL?.trim() || process.env.DIRECT_URL?.trim() || process.env.DATABASE_URL?.trim() || null;
+  return process.env.UPI_DATABASE_URL?.trim() || process.env.DATABASE_URL?.trim() || process.env.DIRECT_URL?.trim() || null;
 }
 
 function pool(): Pool {

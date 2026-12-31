@@ -23,7 +23,9 @@ import { isPlatformPurpose, settleOnlinePayment } from "@/lib/payments/settleOnl
 const RECONCILE_ACTOR: PaymentAuditActor = { userId: null, name: "Payment reconcile job", role: "SYSTEM" };
 
 const MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000; // older than this needs a human
-const BATCH_SIZE = 100;
+const MAX_PER_RUN = 1000;
+// Stop starting new payments after this long: the cron routes are cut off at 60 seconds.
+const TIME_BUDGET_MS = 40_000;
 // A QR that expired this long ago can no longer be matched by a late alert or a UTR claim
 // (the library's 48-hour claim window), so the payment is closed as FAILED.
 const GIVE_UP_AFTER_EXPIRY_MS = 48 * 60 * 60 * 1000;
@@ -48,8 +50,9 @@ export async function reconcilePendingPayments(now = new Date()): Promise<Reconc
 
   const pending = await prisma.payment.findMany({
     where: { ...where, createdAt: { gte: new Date(now.getTime() - MAX_AGE_MS) } },
-    orderBy: { createdAt: "asc" },
-    take: BATCH_SIZE,
+    // Newest first: abandoned QR codes stay PENDING for 48 hours, and must not hold up a payment made just now.
+    orderBy: { createdAt: "desc" },
+    take: MAX_PER_RUN,
     select: {
       id: true,
       studentId: true,
@@ -82,7 +85,12 @@ export async function reconcilePendingPayments(now = new Date()): Promise<Reconc
     return upi;
   };
 
+  const startedAt = Date.now();
   for (const p of pending) {
+    if (Date.now() - startedAt > TIME_BUDGET_MS) {
+      logger.warn(`[reconcile] out of time after ${result.checked} of ${pending.length} payments; the next run continues`);
+      break;
+    }
     result.checked += 1;
     const schoolId = p.student.schoolId;
     try {
@@ -126,7 +134,11 @@ export async function reconcilePendingPayments(now = new Date()): Promise<Reconc
               after: { status: "FAILED" },
             });
             if (p.eventRegistrationId) {
-              await tx.eventRegistration.update({ where: { id: p.eventRegistrationId }, data: { paymentStatus: "FAILED" } });
+              // Another checkout for the same registration may already have paid for it.
+              await tx.eventRegistration.updateMany({
+                where: { id: p.eventRegistrationId, paymentStatus: { not: "PAID" } },
+                data: { paymentStatus: "FAILED" },
+              });
             }
             return true;
           })

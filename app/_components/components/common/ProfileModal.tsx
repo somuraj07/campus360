@@ -2,7 +2,8 @@
 
 import { useEffect } from "react";
 import { X, Mail, User, Settings, Phone, MapPin } from "lucide-react";
-import { useSession, signOut } from "next-auth/react";
+import { useSession } from "next-auth/react";
+import { signOutOfDevice } from "@/lib/auth/clientSignOut";
 import { AVATAR_URL } from "../../constants/images";
 
 type ProfileModalProfile = {
@@ -39,7 +40,7 @@ export default function ProfileModal({
 
   const _handleLogout = async () => {
     onClose();
-    await signOut({ callbackUrl: "/" });
+    await signOutOfDevice({ callbackUrl: "/" });
   };
 
   const handleSettings = () => {

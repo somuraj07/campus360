@@ -9,6 +9,7 @@ import { logger } from "@/lib/logger";
 import { rateLimit, rateLimitKey } from "@/lib/rateLimit";
 import { recordLogin } from "@/lib/auth/recordLogin";
 import { accessEndsAtMs } from "@/lib/billing/access";
+import { withFreshReads } from "@/lib/cache/freshReads";
 
 // Brute-force protection on the credentials login: 10 attempts per email per 5
 // minutes. Keyed by email (not IP — authorize() doesn't receive the request),
@@ -275,10 +276,13 @@ export const authOptions: NextAuthOptions = {
           try {
             const planSchool =
               dbUser.role !== "SUPERADMIN" && token.schoolId
-                ? await prisma.school.findUnique({
-                    where: { id: token.schoolId as string },
-                    select: { planStatus: true, trialEndsAt: true, subscriptionEndsAt: true },
-                  })
+                ? // Never from the query cache: a school that has just paid must unlock straight away.
+                  await withFreshReads(() =>
+                    prisma.school.findUnique({
+                      where: { id: token.schoolId as string },
+                      select: { planStatus: true, trialEndsAt: true, subscriptionEndsAt: true },
+                    })
+                  )
                 : null;
             token.accessEndsAt = planSchool ? accessEndsAtMs(planSchool) : null;
             token.planStatus = planSchool?.planStatus ?? null;

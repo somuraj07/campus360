@@ -4,7 +4,7 @@ import { Award, Download } from "lucide-react";
 import { EmptyState, btnClass } from "../../common/ui";
 import { Sheet } from "../kit/diary";
 import { useParentT } from "@/app/_components/i18n/parent/ParentI18n";
-import { formatDate, type Certificate } from "./shared/parentCertificatesHelpers";
+import { formatDate, type Certificate } from "./shared";
 
 /** Issued certificates as a simple list with one big download button each. */
 const ApprovedCertificates = ({ certificates = [] }: { certificates?: Certificate[] }) => {

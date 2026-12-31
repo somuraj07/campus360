@@ -3,7 +3,7 @@
 import { motion } from "framer-motion";
 import { X } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { signOut } from "next-auth/react";
+import { signOutOfDevice } from "@/lib/auth/clientSignOut";
 import { useEffect } from "react";
 import { SidebarItem } from "../../types/sidebar";
 import { PRIMARY_COLOR } from "../../constants/colors";
@@ -60,7 +60,7 @@ export default function MobileMoreOptions({
         onClose();
         return;
       }
-      await signOut({ callbackUrl: "/admin/login" });
+      await signOutOfDevice({ callbackUrl: "/admin/login" });
       return;
     }
     if (item.href) {

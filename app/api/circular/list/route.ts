@@ -26,12 +26,14 @@ export async function GET(req: Request) {
       }
     }
 
+    if (!schoolId) return NextResponse.json({ message: "School not found in session" }, { status: 400 });
+
     const { searchParams } = new URL(req.url);
     const status = searchParams.get("status"); // PUBLISHED | DRAFT | all
     const recipient = searchParams.get("recipient"); // all | teachers | parents | students | staff | class
     const classId = searchParams.get("classId"); // filter by class
 
-    const where: Record<string, unknown> = { schoolId: schoolId! };
+    const where: Record<string, unknown> = { schoolId };
     if (status && status !== "all") where.publishStatus = status;
     const andClauses: Record<string, unknown>[] = [];
     if (recipient && recipient !== "all") {
@@ -50,7 +52,7 @@ export async function GET(req: Request) {
     // Real DB-level tenant isolation (docs/SECURITY_REVIEW.md): reads go through
     // the app_tenant connection, restricted by RLS policies, not just this
     // route's own `where: { schoolId }` filter above.
-    const enriched = await withTenantScopedClient(schoolId!, async (tx) => {
+    const enriched = await withTenantScopedClient(schoolId, async (tx) => {
       const circulars = await tx.circular.findMany({
         where,
         include: { issuedBy: { select: { id: true, name: true } } },

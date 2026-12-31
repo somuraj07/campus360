@@ -18,7 +18,7 @@ jest.mock("@/lib/db", () => {
   const tx = {
     paymentAuditLog: { create: (...a: unknown[]) => mockAuditCreate(...a) },
     payment: { updateMany: (...a: unknown[]) => mockUpdateMany(...a) },
-    eventRegistration: { update: (...a: unknown[]) => mockRegUpdate(...a) },
+    eventRegistration: { updateMany: (...a: unknown[]) => mockRegUpdate(...a) },
   };
   return {
     __esModule: true,
@@ -89,6 +89,21 @@ describe("reconcilePendingPayments", () => {
     expect(where.createdAt.gte.getTime()).toBe(NOW.getTime() - 7 * 24 * HOUR);
   });
 
+  it("checks the newest payments first, so abandoned QR codes can't hold up a new payment", async () => {
+    await reconcilePendingPayments(NOW);
+    const args = mockFindMany.mock.calls[0][0];
+    expect(args.orderBy).toEqual({ createdAt: "desc" });
+    expect(args.take).toBeGreaterThanOrEqual(1000);
+  });
+
+  it("stops before the cron route's time limit and leaves the rest for the next run", async () => {
+    mockFindMany.mockResolvedValue([pendingPayment, { ...pendingPayment, id: "p2", upiPaymentId: "upi2" }]);
+    const clock = jest.spyOn(Date, "now").mockReturnValueOnce(0).mockReturnValueOnce(0).mockReturnValue(50_000);
+    const r = await reconcilePendingPayments(NOW);
+    clock.mockRestore();
+    expect(r.checked).toBe(1);
+  });
+
   it("settles a payment whose credit has arrived", async () => {
     const paid = upiPayment("paid");
     schoolUpi.getPayment.mockResolvedValue(paid);
@@ -149,11 +164,14 @@ describe("reconcilePendingPayments", () => {
     expect(mockAuditCreate.mock.calls[0][0].data.summary).toMatch(/PENDING -> FAILED/);
   });
 
-  it("marks the workshop registration FAILED with it", async () => {
+  it("marks the workshop registration FAILED with it, unless another checkout paid for it", async () => {
     mockFindMany.mockResolvedValue([{ ...pendingPayment, eventRegistrationId: "er1" }]);
     schoolUpi.getPayment.mockResolvedValue(upiPayment("expired", 49));
     await reconcilePendingPayments(NOW);
-    expect(mockRegUpdate).toHaveBeenCalledWith({ where: { id: "er1" }, data: { paymentStatus: "FAILED" } });
+    expect(mockRegUpdate).toHaveBeenCalledWith({
+      where: { id: "er1", paymentStatus: { not: "PAID" } },
+      data: { paymentStatus: "FAILED" },
+    });
   });
 
   it("writes nothing when another path flipped the row first", async () => {

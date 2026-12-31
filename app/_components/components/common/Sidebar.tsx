@@ -1,7 +1,8 @@
 "use client";
 
 import { usePathname, useRouter } from "next/navigation";
-import { signOut, useSession } from "next-auth/react";
+import { useSession } from "next-auth/react";
+import { signOutOfDevice } from "@/lib/auth/clientSignOut";
 import { motion } from "framer-motion";
 import { useState, useRef, useEffect } from "react";
 import { ChevronDown, User, ChevronRight } from "lucide-react";
@@ -102,7 +103,7 @@ export default function AppSidebar({ menuItems, profile, activeTab = "dashboard"
     if (account.email === currentEmail) return;
     setProfileOpen(false);
     const url = `${LOGIN_URL}?email=${encodeURIComponent(account.email)}`;
-    signOut({ redirect: false }).then(() => {
+    signOutOfDevice({ redirect: false }).then(() => {
       window.location.href = url;
     });
   };
@@ -181,7 +182,7 @@ export default function AppSidebar({ menuItems, profile, activeTab = "dashboard"
         onLogoutRequest();
         return;
       }
-      await signOut({ callbackUrl: "/" });
+      await signOutOfDevice({ callbackUrl: "/" });
       return;
     }
     if (item.href) {
