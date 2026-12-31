@@ -9,6 +9,7 @@ import {
   CARD_HEADER_CLASS,
   CommonSettingsProps,
 } from "./portalSettingsTypes";
+import { initialsAvatar } from "@/app/_components/constants/images";
 
 export default function TeacherSettingsView({
   form,
@@ -55,12 +56,12 @@ function TeacherAccountCard({
         <div className="flex items-center gap-4">
           <div className="relative">
             <img 
-              src={form.photoUrl || `https://ui-avatars.com/api/?name=${encodeURIComponent(form.name || "Teacher")}&size=80&background=4ade80&color=fff`} 
+              src={form.photoUrl || initialsAvatar(form.name || "Teacher")} 
               alt={form.name || "Teacher"} 
               className="w-20 h-20 rounded-2xl object-cover border-2 border-line" 
               onError={(e) => {
                 const target = e.target as HTMLImageElement;
-                target.src = `https://ui-avatars.com/api/?name=${encodeURIComponent(form.name || "Teacher")}&size=80&background=4ade80&color=fff`;
+                target.src = initialsAvatar(form.name || "Teacher");
               }}
               key={form.photoUrl}
             />

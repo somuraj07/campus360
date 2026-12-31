@@ -33,13 +33,18 @@ Make **staging** and **production** as separate Supabase projects and separate V
 2. Add env vars (Production and Preview separately). Required ones:
    `DATABASE_URL`, `DIRECT_URL`, `DATABASE_URL_TENANT`, `NEXTAUTH_SECRET` (`openssl rand -base64 32`),
    `NEXTAUTH_URL` (the final `https://` URL), `CRON_SECRET` (random string).
-   Then Supabase storage, SMTP, Upstash Redis and HyperPG values as listed in `.env.example`.
+   Then Supabase storage, SMTP and Upstash Redis values as listed in `.env.example`, and:
+   - **School plans and parent subscriptions (your own UPI account):** `UPI_ID`, `UPI_PAYEE_NAME`, `UPI_GMAIL_USER`, `UPI_GMAIL_APP_PASSWORD`.
+   - **Schools' payment inbox passwords are encrypted with** `UPI_CREDENTIALS_SECRET` (`openssl rand -base64 32`). Set it before any school saves its details; changing it later means every school must enter its app password again.
+   - **Push notifications:** `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`. **Trial request emails:** `PLATFORM_OWNER_EMAIL`.
+   - **Node.js version:** 22 or newer (Project Settings > Build and Deployment).
 3. Set the function region to match the database region.
 4. Deploy, then add your custom domain and update `NEXTAUTH_URL` to it and redeploy.
 
 ## 4. Verify the deployment
 - `https://<domain>/api/health` returns `{"status":"ok"}`. A 503 names the failing check; details are in Vercel function logs.
-- Log in as each role; take one fee payment through the HyperPG **test** environment before using live keys.
+- Log in as each role. Each school then saves its UPI ID, Gmail and app password under Settings > Payments; online payments stay off for that school until it does.
+- **Make one real ₹1 payment for each bank your schools use** and check that it turns to paid. Payments are confirmed from the bank's alert email and banks word these differently, so an unread wording shows up here and not with a parent. `UPI_TEST_MODE` is ignored in production.
 - Confirm the cron appears under Vercel > Settings > Cron Jobs and returns 200 (not 401) on its first run.
 - Point an uptime monitor (UptimeRobot / BetterStack) at `/api/health` with phone alerts.
 

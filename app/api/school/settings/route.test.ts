@@ -53,6 +53,16 @@ function makePutRequest(body: unknown) {
   return new Request("http://localhost/api/school/settings", { method: "PUT", body: JSON.stringify(body) });
 }
 
+// Saving an app password encrypts it; set the key here so the test doesn't depend on a local .env file.
+const ORIGINAL_SECRET = process.env.UPI_CREDENTIALS_SECRET;
+beforeAll(() => {
+  process.env.UPI_CREDENTIALS_SECRET = "test-secret";
+});
+afterAll(() => {
+  if (ORIGINAL_SECRET === undefined) delete process.env.UPI_CREDENTIALS_SECRET;
+  else process.env.UPI_CREDENTIALS_SECRET = ORIGINAL_SECRET;
+});
+
 describe("GET /api/school/settings", () => {
   beforeEach(() => {
     mockGetServerSession.mockReset();

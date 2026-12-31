@@ -9,7 +9,7 @@ const nextConfig: NextConfig = {
   reactStrictMode: false,
   poweredByHeader: false,
   // Loaded with require() at runtime (IMAP + pg + its own SQL file): keep it out of the bundle.
-  serverExternalPackages: ["codemode-upi-pay"],
+  serverExternalPackages: ["codemode-upi-pay", "mailparser"],
   experimental: {
     agentUpgrade: "security",
   },

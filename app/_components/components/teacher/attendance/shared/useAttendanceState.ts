@@ -7,6 +7,7 @@ import {
 } from "@/lib/teacher/loadTeacherFastTabs";
 import { getErrorMessage } from "@/lib/errors/errorInfo";
 import { DEFAULT_PERIOD, toClassOptions, type AttendanceStatus, type StudentRow } from "./attendanceHelpers";
+import { initialsAvatar } from "@/app/_components/constants/images";
 
 export function useAttendanceState() {
   const router = useRouter();
@@ -116,7 +117,7 @@ export function useAttendanceState() {
               avatar:
                 student.user?.photoUrl ||
                 student.photoUrl ||
-                `https://i.pravatar.cc/80?u=${student.id}`,
+                initialsAvatar(student.user?.name || student.name || ""),
               status: statusByStudentId[student.id] ?? "present",
             }))
           : [];

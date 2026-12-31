@@ -1,4 +1,5 @@
 import type { StudentOption } from "./reportCardTypes";
+import { initialsAvatar } from "@/app/_components/constants/images";
 
 export function ReportCardStudentList({
   filteredStudents,
@@ -48,7 +49,7 @@ export function ReportCardStudentList({
               }`}
             >
               <img
-                src={`https://ui-avatars.com/api/?name=${encodeURIComponent(s.name)}&size=36&background=4ade80&color=fff`}
+                src={initialsAvatar(s.name)}
                 alt={s.name}
                 className="w-9 h-9 rounded-full flex-shrink-0"
               />
