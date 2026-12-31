@@ -10,6 +10,9 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   // Loaded with require() at runtime (IMAP + pg + its own SQL file): keep it out of the bundle.
   serverExternalPackages: ["codemode-upi-pay"],
+  experimental: {
+    agentUpgrade: "security",
+  },
   // Content-Security-Policy is set per request (with a nonce) in middleware.ts.
   async headers() {
     return [
